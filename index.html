@@ -1,0 +1,4170 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>洗腎與腎臟科排班表 — 排班管理工具</title>
+<style>
+:root{
+  --bg:#eef3f8;
+  --surface:#ffffff;
+  --surface-alt:#f7f9fc;
+  --navy:#10284a;
+  --navy-soft:#1e3a5f;
+  --primary:#1656b8;
+  --primary-hover:#114697;
+  --text:#142746;
+  --muted:#526784;
+  --border:#d6e0ec;
+  --danger:#b91c1c;
+  --danger-bg:#fef2f2;
+  --danger-border:#fecaca;
+  --warn:#b45309;
+  --warn-bg:#fffbeb;
+  --warn-border:#fde68a;
+  --ok:#15803d;
+  --ok-bg:#f0fdf4;
+  --ok-border:#bbf7d0;
+  --radius:14px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Noto Sans TC","PingFang TC",sans-serif}
+main{max-width:1420px;margin:0 auto;padding:clamp(12px,3vw,28px)}
+
+header.hero{
+  background:linear-gradient(135deg,#0f2544,#1b3b6f);
+  color:#fff;
+  border-radius:18px;
+  padding:clamp(18px,3.5vw,26px);
+  margin-bottom:18px;
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:space-between;
+  align-items:center;
+  gap:16px;
+}
+header.hero h1{margin:0 0 6px;font-size:clamp(24px,4vw,32px);letter-spacing:.02em}
+header.hero p{margin:0;color:#dbe7f7;font-size:14px}
+.hero-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+.card{
+  background:var(--surface);
+  border-radius:var(--radius);
+  padding:clamp(14px,2.5vw,22px);
+  box-shadow:0 6px 22px rgba(16,40,74,.07);
+  margin-bottom:16px;
+}
+
+button,input,select{
+  font:inherit;
+  color:inherit;
+  border:1px solid #b8c6d8;
+  border-radius:8px;
+  padding:7px 11px;
+  background:#fff;
+  min-height:38px;
+}
+button{
+  cursor:pointer;
+  font-weight:500;
+  transition:filter .15s,background .15s,border-color .15s;
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  white-space:nowrap;
+}
+button:hover{filter:brightness(.95)}
+button:focus-visible,input:focus-visible,select:focus-visible{
+  outline:2px solid var(--primary);
+  outline-offset:1px;
+}
+button.primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+button.primary:hover{background:var(--primary-hover);filter:none}
+button.ghost{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.28)}
+button.ghost:hover{background:rgba(255,255,255,.22);filter:none}
+button.subtle{background:var(--surface-alt);border-color:var(--border);color:var(--text)}
+button.danger-text{color:var(--danger);border-color:transparent;background:transparent;padding:4px 6px;min-height:28px;font-size:13px}
+button.danger-text:hover{background:var(--danger-bg);filter:none}
+button.icon-btn{padding:4px 7px;min-height:28px;font-size:13px;border-color:var(--border);background:var(--surface-alt)}
+
+.segmented{
+  display:inline-flex;
+  background:var(--surface-alt);
+  border:1px solid var(--border);
+  border-radius:9px;
+  padding:3px;
+  gap:2px;
+}
+.segmented button{
+  border:none;
+  background:transparent;
+  min-height:32px;
+  padding:4px 12px;
+  border-radius:6px;
+  color:var(--muted);
+}
+.segmented button[aria-pressed="true"]{
+  background:#fff;
+  color:var(--navy);
+  box-shadow:0 1px 3px rgba(0,0,0,.1);
+  font-weight:600;
+}
+
+.toolbar{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  align-items:center;
+  justify-content:space-between;
+  margin-bottom:14px;
+}
+.toolbar-group{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#period{font-size:16px;font-weight:700;color:var(--navy);padding:0 4px}
+
+.badge{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  padding:4px 10px;
+  border-radius:999px;
+  font-size:13px;
+  font-weight:600;
+  border:1px solid transparent;
+  cursor:pointer;
+}
+.badge.ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-border)}
+.badge.warn{background:var(--danger-bg);color:var(--danger);border-color:var(--danger-border)}
+
+.add-form{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  align-items:flex-end;
+  padding:12px 14px;
+  background:var(--surface-alt);
+  border:1px solid var(--border);
+  border-radius:11px;
+  margin-bottom:14px;
+}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:12px;font-weight:600;color:var(--muted)}
+.field input,.field select{min-height:36px;padding:6px 10px}
+.field input[name="name"]{width:160px}
+.field input[name="targetDialysis"],.field input[name="targetOncall"]{width:110px}
+
+.legend{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  align-items:center;
+  margin-bottom:12px;
+  font-size:13px;
+}
+.shift-pill{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  padding:3px 9px;
+  border-radius:999px;
+  font-weight:600;
+  font-size:12px;
+  border:1px solid rgba(0,0,0,.08);
+}
+
+.scroll{
+  overflow:auto;
+  border:1px solid var(--border);
+  border-radius:10px;
+  background:#fff;
+}
+table.roster{
+  border-collapse:separate;
+  border-spacing:0;
+  width:100%;
+  text-align:center;
+}
+table.roster.week-mode{min-width:980px}
+table.roster.month-mode{min-width:1460px}
+
+table.roster th,table.roster td{
+  border-bottom:1px solid #e3ebf3;
+  border-right:1px solid #eef2f7;
+  padding:5px 4px;
+  vertical-align:middle;
+}
+table.roster thead th{
+  background:#eaf0f8;
+  color:var(--navy);
+  font-weight:700;
+  position:sticky;
+  top:0;
+  z-index:2;
+}
+table.roster thead tr.week-banner-row th{
+  top:0;
+  height:28px;
+  padding:4px 6px;
+  font-size:12px;
+  border-bottom:1px solid #cbd7e6;
+}
+table.roster thead tr.day-head-row th{top:28px}
+table.roster thead th.week-odd{background:#e4edf8;color:#14335c}
+table.roster thead th.week-even{background:#ddeaf5;color:#0f4c5c}
+table.roster thead th.weekend{background:#e2eaf6}
+table.roster thead th.sunday-col{background:#f3e8ee;color:#7c2d4a}
+table.roster thead th.today-col{background:#d4e4fb;color:#0e3d8a}
+table.roster th small{display:block;font-weight:500;color:var(--muted);font-size:11px;margin-top:2px}
+
+table.roster th.sticky-col,
+table.roster td.sticky-col{
+  position:sticky;
+  left:0;
+  z-index:1;
+  background:#fff;
+  text-align:left;
+  min-width:176px;
+  max-width:215px;
+  border-right:2px solid var(--border);
+  padding:8px 10px;
+}
+table.roster thead th.sticky-col{
+  z-index:3;
+  background:#eaf0f8;
+}
+table.roster tfoot td.sticky-col{
+  background:#f7f9fc;
+  font-weight:700;
+}
+table.roster tfoot td{
+  background:#f7f9fc;
+  font-size:11px;
+  color:var(--muted);
+  border-bottom:none;
+  padding:7px 4px;
+}
+
+.person-head{display:flex;justify-content:space-between;align-items:flex-start;gap:6px}
+.person-name{font-weight:700;font-size:14px;overflow-wrap:anywhere}
+.person-meta{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:3px;font-size:12px;color:var(--muted)}
+.role-tag{
+  background:#edf2f7;
+  color:#334e68;
+  border-radius:5px;
+  padding:1px 6px;
+  font-size:11px;
+  font-weight:600;
+}
+.person-actions{display:flex;gap:2px;flex-shrink:0}
+
+/* Cell trigger button + multi-shift chips */
+td.sunday-cell{background:#fcf8fa}
+td.has-conflict{background:#fff1f2!important}
+.cell-btn{
+  width:100%;
+  min-height:36px;
+  padding:4px 5px;
+  border:1px solid #d5e0ec;
+  border-radius:7px;
+  background:#fff;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:3px;
+  cursor:pointer;
+}
+.cell-btn:hover{border-color:var(--primary);filter:none;background:#f8fbff}
+td.sunday-cell .cell-btn{background:#fdf9fb;border-color:#ead9e2}
+td.has-conflict .cell-btn{border:2px solid var(--danger)!important;background:#fff5f5!important}
+.cell-chips{
+  display:flex;
+  flex-wrap:wrap;
+  gap:3px;
+  justify-content:center;
+  align-items:center;
+  width:100%;
+}
+.chip{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:2px 6px;
+  border-radius:5px;
+  font-size:12px;
+  font-weight:700;
+  line-height:1.25;
+  border:1px solid rgba(0,0,0,.08);
+  white-space:nowrap;
+}
+table.roster.month-mode .cell-btn{min-width:44px;padding:3px 2px;min-height:34px}
+table.roster.month-mode .chip{padding:1px 4px;font-size:11px}
+.cell-empty{color:#94a3b8;font-size:12px;font-weight:500}
+
+.conflict-dot{
+  font-size:10px;
+  color:var(--danger);
+  font-weight:700;
+  line-height:1.1;
+}
+.unavail-tag{
+  font-size:10px;
+  font-weight:600;
+  padding:1px 4px;
+  border-radius:4px;
+  line-height:1.2;
+  white-space:nowrap;
+}
+.unavail-tag.oncall{background:#fff7ed;color:#c2410c;border:1px solid #fed7aa}
+.unavail-tag.dialysis{background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd}
+.unavail-tag.all{background:#f3e8ff;color:#6b21a8;border:1px solid #e9d5ff}
+
+/* Floating Cell Multi-Shift Picker Popover */
+.cell-popover{
+  position:fixed;
+  z-index:1000;
+  width:310px;
+  max-width:92vw;
+  background:#fff;
+  border:1px solid #b8c6d8;
+  border-radius:14px;
+  box-shadow:0 16px 40px rgba(16,40,74,.24);
+  overflow:hidden;
+}
+.cell-popover[hidden]{display:none}
+.pop-head{
+  background:var(--navy);
+  color:#fff;
+  padding:10px 14px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  font-size:13px;
+  font-weight:700;
+}
+.pop-body{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.pop-group-label{font-size:11px;font-weight:700;color:var(--muted);margin-bottom:4px;display:flex;justify-content:space-between}
+.pop-btns{display:flex;flex-wrap:wrap;gap:6px}
+.pop-shift-btn{
+  min-height:32px;
+  padding:4px 10px;
+  font-size:13px;
+  font-weight:600;
+  border-radius:8px;
+  border:2px solid transparent;
+  background:var(--surface-alt);
+  color:var(--text);
+}
+.pop-shift-btn.active{
+  border-color:var(--navy);
+  box-shadow:0 0 0 1px var(--navy) inset;
+}
+.pop-warn{
+  font-size:12px;
+  padding:7px 9px;
+  border-radius:8px;
+  background:var(--danger-bg);
+  border:1px solid var(--danger-border);
+  color:#991b1b;
+}
+
+td.summary-col,th.summary-col{
+  min-width:118px;
+  background:#fafbfd;
+  border-left:2px solid var(--border);
+  font-size:12px;
+}
+.cov-line{display:block;white-space:nowrap;line-height:1.4}
+.cov-short{color:var(--warn);font-weight:700}
+
+#empty{
+  padding:36px 16px;
+  text-align:center;
+  color:var(--muted);
+  border:2px dashed var(--border);
+  border-radius:12px;
+  margin:10px 0;
+}
+
+.status-bar{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-top:10px;
+  font-size:13px;
+  color:var(--muted);
+}
+
+.panel-grid{
+  display:grid;
+  grid-template-columns:1fr 1.7fr;
+  gap:16px;
+  align-items:start;
+}
+@media (max-width:1080px){
+  .panel-grid{grid-template-columns:1fr}
+}
+.panel-title{
+  margin:0 0 12px;
+  font-size:16px;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+.conflict-list{
+  list-style:none;
+  margin:0;
+  padding:0;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  max-height:340px;
+  overflow:auto;
+}
+.conflict-item{
+  padding:9px 12px;
+  border-radius:9px;
+  background:var(--danger-bg);
+  border:1px solid var(--danger-border);
+  color:#7f1d1d;
+  font-size:13px;
+}
+.ok-box{
+  padding:14px;
+  border-radius:9px;
+  background:var(--ok-bg);
+  border:1px solid var(--ok-border);
+  color:#14532d;
+  font-size:14px;
+}
+
+.quota-summary-bar{
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  padding:10px 12px;
+  background:var(--surface-alt);
+  border:1px solid var(--border);
+  border-radius:10px;
+  margin-bottom:10px;
+  font-size:13px;
+}
+.quota-input{
+  width:64px;
+  min-height:30px;
+  padding:3px 6px;
+  text-align:center;
+  font-size:13px;
+}
+.quota-status{font-size:11px;font-weight:600;margin-left:3px}
+.quota-ok{color:var(--ok)}
+.quota-diff{color:var(--warn)}
+
+.stats-table{width:100%;border-collapse:collapse;font-size:13px}
+.stats-table th,.stats-table td{padding:7px 7px;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}
+.stats-table th{color:var(--muted);font-weight:600}
+.stats-table td.num,.stats-table th.num{text-align:right}
+.stats-table td.center,.stats-table th.center{text-align:center}
+
+.daily-summary-table{width:100%;border-collapse:collapse;font-size:13px}
+.daily-summary-table th,.daily-summary-table td{padding:7px 8px;border-bottom:1px solid #e3ebf3;border-right:1px solid #eef2f7;text-align:center;vertical-align:middle;white-space:nowrap}
+.daily-summary-table thead th{background:#eaf0f8;color:var(--navy);font-weight:700;position:sticky;top:0;z-index:2}
+.daily-summary-table th.date-col,.daily-summary-table td.date-col{text-align:left;font-weight:700;position:sticky;left:0;z-index:1;background:#fff;border-right:2px solid var(--border);min-width:102px}
+.daily-summary-table thead th.date-col{z-index:3;background:#eaf0f8}
+.daily-summary-table tr.sunday-row td{background:#fcf8fa}
+.daily-summary-table tr.sunday-row td.date-col{background:#f7edf2;color:#7c2d4a}
+.daily-summary-table tr.today-row td.date-col{background:#d4e4fb;color:#0e3d8a}
+.summary-names{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
+.summary-name-pill{display:inline-flex;align-items:center;padding:2px 7px;border-radius:6px;font-size:12px;font-weight:600;border:1px solid rgba(0,0,0,.08)}
+.summary-none{color:#94a3b8;font-size:12px}
+.summary-missing{color:var(--warn);font-size:12px;font-weight:700}
+
+.person-pills{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.person-pill{
+  border:1px solid var(--border);
+  background:var(--surface-alt);
+  border-radius:999px;
+  padding:4px 12px;
+  min-height:32px;
+  font-size:13px;
+}
+.person-pill.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+
+.cal-grid{
+  display:grid;
+  grid-template-columns:repeat(7,1fr);
+  gap:5px;
+  margin-bottom:14px;
+}
+.cal-head{text-align:center;font-size:12px;font-weight:700;color:var(--muted);padding:4px 0}
+.cal-day{
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:5px 4px;
+  min-height:46px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:2px;
+  background:#fff;
+  cursor:pointer;
+  font-size:13px;
+  font-weight:600;
+}
+.cal-day:hover{border-color:var(--primary)}
+.cal-day.mode-oncall{background:#fff7ed;border-color:#fb923c;color:#9a3412}
+.cal-day.mode-dialysis{background:#e0f2fe;border-color:#38bdf8;color:#0369a1}
+.cal-day.mode-all{background:#f3e8ff;border-color:#a855f7;color:#6b21a8}
+.cal-day small{font-size:10px;font-weight:600}
+
+.unavail-list{
+  list-style:none;
+  margin:0;
+  padding:0;
+  max-height:170px;
+  overflow:auto;
+  border:1px solid var(--border);
+  border-radius:9px;
+}
+.unavail-list li{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+  padding:6px 10px;
+  border-bottom:1px solid #eef2f7;
+  font-size:13px;
+}
+.unavail-list li:last-child{border-bottom:none}
+
+dialog{
+  border:none;
+  border-radius:16px;
+  padding:0;
+  width:min(880px,95vw);
+  max-height:90vh;
+  box-shadow:0 20px 50px rgba(10,25,50,.28);
+  color:var(--text);
+}
+dialog#person-dialog{width:min(520px,94vw)}
+dialog#auto-dialog,dialog#unavail-dialog{width:min(700px,95vw)}
+dialog::backdrop{background:rgba(10,25,50,.45)}
+.modal-head{
+  padding:16px 20px;
+  background:var(--navy);
+  color:#fff;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+}
+.modal-head h2{margin:0;font-size:18px}
+.modal-body{padding:18px 20px;overflow:auto;max-height:calc(90vh - 120px)}
+.modal-foot{
+  padding:12px 20px;
+  border-top:1px solid var(--border);
+  display:flex;
+  justify-content:flex-end;
+  gap:8px;
+  background:var(--surface-alt);
+}
+
+.shift-editor-list{display:flex;flex-direction:column;gap:10px;margin-bottom:16px;overflow-x:auto}
+.shift-row{
+  display:grid;
+  grid-template-columns:minmax(96px,1.2fr) 52px 84px 104px 104px 64px 68px 46px 52px;
+  gap:6px;
+  align-items:center;
+  padding:8px;
+  border:1px solid var(--border);
+  border-radius:10px;
+  background:var(--surface-alt);
+}
+.shift-row input,.shift-row select{min-height:34px;padding:4px 6px;font-size:13px;width:100%}
+.shift-row input[type="color"]{padding:2px;height:34px;min-width:42px;cursor:pointer}
+.shift-cols-head{
+  display:grid;
+  grid-template-columns:minmax(96px,1.2fr) 52px 84px 104px 104px 64px 68px 46px 52px;
+  gap:6px;
+  font-size:12px;
+  font-weight:600;
+  color:var(--muted);
+  padding:0 8px 6px;
+}
+.rule-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.rule-box{
+  padding:12px;
+  border:1px solid var(--border);
+  border-radius:10px;
+  background:var(--surface-alt);
+}
+.rule-box label{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px;margin-bottom:6px}
+
+.auto-quota-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+.auto-quota-table th,.auto-quota-table td{padding:6px 8px;border-bottom:1px solid var(--border);text-align:left}
+.auto-quota-table th{color:var(--muted);font-weight:600;background:var(--surface-alt)}
+.auto-quota-table td.center,.auto-quota-table th.center{text-align:center}
+
+.yuli-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-bottom:14px}
+.yuli-box{border:1px solid var(--border);border-radius:10px;padding:12px;background:var(--surface-alt)}
+.yuli-box h3{margin:0 0 8px;font-size:14px;color:var(--navy)}
+.yuli-row{display:grid;grid-template-columns:72px 1fr;gap:8px;align-items:center;margin-bottom:6px;font-size:13px}
+.yuli-row select{min-height:32px;padding:4px 8px;font-size:13px}
+
+.print-only{display:none}
+@media (max-width:720px){
+  .shift-cols-head{display:none}
+  .shift-row{grid-template-columns:1fr 1fr}
+}
+@media print{
+  body{background:#fff;font-size:11px}
+  main{max-width:none;padding:0}
+  header.hero,.add-form,.toolbar .no-print,.hero-actions,#status-wrap,.panel-grid,.person-actions,.legend .no-print,.cell-popover{display:none!important}
+  .print-only{display:block;margin-bottom:10px}
+  .card{box-shadow:none;padding:0;margin:0}
+  .scroll{overflow:visible;border:none}
+  table.roster{min-width:0!important;width:100%}
+  table.roster th.sticky-col,table.roster td.sticky-col{position:static}
+  table.roster thead th{position:static}
+  .cell-btn{border:none!important;padding:1px;min-height:auto}
+  @page{size:landscape;margin:10mm}
+}
+</style>
+</head>
+<body>
+<main>
+  <header class="hero">
+    <div>
+      <h1>洗腎與腎臟科排班表</h1>
+      <p>支援洗腎早／午／晚班（週日停開）、腎臟科 24 小時值班（週六日同人）、玉里／關山／診所早中班與預約不可排班。</p>
+    </div>
+    <div class="hero-actions">
+      <button id="btn-settings" class="ghost" type="button">⚙ 班別與規則</button>
+      <button id="btn-export-csv" class="ghost" type="button">⬇ 匯出 CSV</button>
+      <button id="btn-print" class="ghost" type="button">🖨 列印</button>
+      <button id="btn-backup" class="ghost" type="button">💾 備份 JSON</button>
+      <button id="btn-restore" class="ghost" type="button">📂 匯入 JSON</button>
+      <input id="restore-file" type="file" accept=".json,application/json" hidden>
+    </div>
+  </header>
+
+  <div class="print-only">
+    <h2 id="print-title" style="margin:0 0 4px">排班表</h2>
+    <div id="print-subtitle" style="color:#555;font-size:12px"></div>
+  </div>
+
+  <section class="card" aria-label="排班工作區">
+    <div class="toolbar">
+      <div class="toolbar-group">
+        <div class="segmented" role="group" aria-label="檢視模式">
+          <button id="view-week" type="button" aria-pressed="false">週檢視</button>
+          <button id="view-month" type="button" aria-pressed="true">月檢視</button>
+        </div>
+        <button id="prev" class="subtle no-print" type="button">◀ 上個月</button>
+        <button id="today" class="subtle no-print" type="button">本月</button>
+        <button id="next" class="subtle no-print" type="button">下個月 ▶</button>
+        <strong id="period" aria-live="polite"></strong>
+      </div>
+      <div class="toolbar-group no-print">
+        <button id="conflict-badge" type="button" class="badge ok">✓ 無排班衝突</button>
+        <button id="btn-yuli" type="button" class="subtle">🏥 玉里／關山固定班</button>
+        <button id="btn-clinic" type="button" class="subtle">🩺 門診時間設定</button>
+        <button id="btn-unavail" type="button" class="subtle">📅 預約不可排班</button>
+        <button id="btn-auto" class="primary" type="button">✨ 一鍵自動排班</button>
+        <button id="btn-clear-period" class="subtle" type="button">清空本區間</button>
+      </div>
+    </div>
+
+    <form id="add-person" class="add-form no-print">
+      <div class="field">
+        <label for="person-name">人員姓名 *</label>
+        <input id="person-name" name="name" required maxlength="30" autocomplete="off" placeholder="輸入姓名">
+      </div>
+      <div class="field">
+        <label for="person-target-dialysis">本區間洗腎班目標</label>
+        <input id="person-target-dialysis" name="targetDialysis" type="number" min="0" max="62" placeholder="不限">
+      </div>
+      <div class="field">
+        <label for="person-target-oncall">本區間值班目標</label>
+        <input id="person-target-oncall" name="targetOncall" type="number" min="0" max="31" placeholder="不限">
+      </div>
+      <button class="primary" type="submit">＋ 加入人員</button>
+    </form>
+
+    <div id="legend" class="legend" aria-label="班別圖例"></div>
+
+    <p id="empty" hidden>尚未加入人員，請先在上方新增第一位人員開始排班（或匯入 JSON 備份）。</p>
+
+    <div class="scroll" id="grid-wrap" tabindex="0" aria-label="可捲動的排班表">
+      <table class="roster month-mode" id="roster-table" aria-label="排班表">
+        <thead id="head"></thead>
+        <tbody id="body"></tbody>
+        <tfoot id="foot"></tfoot>
+      </table>
+    </div>
+
+    <div id="status-wrap" class="status-bar">
+      <span id="status" role="status">就緒</span>
+      <span>提示：點擊任意日期格即可複選當日班別；週日不排洗腎班；玉里／關山可兼排洗腎晚班，不可兼排早／午班。</span>
+    </div>
+  </section>
+
+  <div class="panel-grid" id="insights-grid">
+    <section class="card" id="conflicts-panel" aria-label="排班規則檢查">
+      <h2 class="panel-title">
+        <span>排班規則與紅色提醒</span>
+        <small id="rules-summary" style="font-weight:500;color:var(--muted);font-size:12px"></small>
+      </h2>
+      <div id="conflicts-body"></div>
+    </section>
+
+    <section class="card" aria-label="每人目標班數與統計">
+      <h2 class="panel-title">
+        <span>每人目標班數設定與統計</span>
+        <div style="display:flex;gap:8px;align-items:center">
+          <small id="stats-period-label" style="font-weight:500;color:var(--muted);font-size:12px"></small>
+          <button id="btn-copy-prev-quotas" type="button" class="subtle" style="min-height:30px;padding:3px 9px;font-size:12px">複製上期目標</button>
+        </div>
+      </h2>
+      <div class="quota-summary-bar" id="quota-summary-bar"></div>
+      <div class="scroll" style="border:none">
+        <table class="stats-table" id="stats-table">
+          <thead id="stats-head"></thead>
+          <tbody id="stats-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <section class="card" id="daily-summary-card" aria-label="每日各班人員總表">
+    <h2 class="panel-title">
+      <span>每日各班人員總表（洗腎班／腎科值班／玉里／關山／診所）</span>
+      <small id="daily-summary-period" style="font-weight:500;color:var(--muted);font-size:12px"></small>
+    </h2>
+    <div class="scroll" style="max-height:520px">
+      <table class="daily-summary-table" id="daily-summary-table">
+        <thead id="daily-summary-head"></thead>
+        <tbody id="daily-summary-body"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<!-- Floating Multi-Shift Cell Picker -->
+<div id="cell-popover" class="cell-popover" role="dialog" aria-label="選擇當日班別" hidden>
+  <div class="pop-head">
+    <span id="pop-title"></span>
+    <button id="pop-close" type="button" class="ghost" style="min-height:24px;padding:2px 8px;font-size:12px">✕</button>
+  </div>
+  <div class="pop-body" id="pop-body"></div>
+</div>
+
+<!-- Settings Modal: Shifts & Rules -->
+<dialog id="settings-dialog" aria-labelledby="settings-title">
+  <div class="modal-head">
+    <h2 id="settings-title">自訂班別與排班規則</h2>
+    <button type="button" class="ghost" data-close="settings-dialog">✕ 關閉</button>
+  </div>
+  <div class="modal-body">
+    <h3 style="margin:0 0 8px;font-size:15px">班別設定</h3>
+    <p style="margin:0 0 10px;font-size:13px;color:var(--muted)">
+      洗腎班週日不排班；玉里／關山可兼排洗腎晚班，不可兼排早／午班；支援班不可與 24h 腎科值班同日兼排。
+    </p>
+    <div class="shift-cols-head">
+      <span>班別名稱</span><span>簡稱</span><span>類型</span><span>開始</span><span>結束</span><span>工時</span><span>每日需求</span><span>底色</span><span>操作</span>
+    </div>
+    <div id="shift-editor-list" class="shift-editor-list"></div>
+    <button id="btn-add-shift" type="button" class="subtle" style="margin-bottom:6px">＋ 新增自訂班別</button>
+  </div>
+  <div class="modal-foot">
+    <button id="btn-reset-shifts" type="button" class="subtle">恢復預設班別（含支援班）</button>
+    <button id="btn-save-settings" type="button" class="primary">儲存設定</button>
+  </div>
+</dialog>
+
+<!-- Person Edit Modal -->
+<dialog id="person-dialog" aria-labelledby="person-dialog-title">
+  <div class="modal-head">
+    <h2 id="person-dialog-title">編輯人員資料</h2>
+    <button type="button" class="ghost" data-close="person-dialog">✕ 關閉</button>
+  </div>
+  <form id="person-edit-form">
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:12px">
+      <input type="hidden" id="edit-person-id">
+      <div class="field">
+        <label for="edit-person-name">姓名 *</label>
+        <input id="edit-person-name" required maxlength="30">
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="subtle" data-close="person-dialog">取消</button>
+      <button type="submit" class="primary">儲存變更</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Unavailable / Blackout Dates Modal -->
+<dialog id="unavail-dialog" aria-labelledby="unavail-dialog-title">
+  <div class="modal-head">
+    <h2 id="unavail-dialog-title">📅 預約不可排班設定</h2>
+    <button type="button" class="ghost" data-close="unavail-dialog">✕ 關閉</button>
+  </div>
+  <div class="modal-body">
+    <p style="margin:0 0 10px;font-size:13px;color:var(--muted)">
+      先選擇人員與下方要切換的項目，再點擊月曆日期即可<strong>複選</strong>當日不可排的洗腎班別（早／午／晚可同時勾選）或全天預休；也可使用下方日期區間一次加入。
+    </p>
+    <div id="unavail-person-pills" class="person-pills"></div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px">
+      <strong id="unavail-cal-title" style="font-size:15px"></strong>
+      <div id="unavail-brush-pills" class="person-pills" style="margin-bottom:0"></div>
+    </div>
+    <div id="unavail-cal-grid" class="cal-grid"></div>
+
+    <form id="unavail-range-form" class="add-form" style="margin-bottom:14px">
+      <div class="field">
+        <label for="unavail-start">開始日期</label>
+        <input id="unavail-start" type="date" required>
+      </div>
+      <div class="field">
+        <label for="unavail-end">結束日期</label>
+        <input id="unavail-end" type="date" required>
+      </div>
+      <div class="field">
+        <label>限制班別（可複選）</label>
+        <div style="display:flex;gap:10px;align-items:center;min-height:36px;flex-wrap:wrap;font-size:13px;font-weight:600">
+          <label style="display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--text)"><input type="checkbox" name="unavail-flag" value="morning" style="min-height:16px;width:16px;height:16px"> 洗腎早班</label>
+          <label style="display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--text)"><input type="checkbox" name="unavail-flag" value="afternoon" style="min-height:16px;width:16px;height:16px"> 洗腎午班</label>
+          <label style="display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--text)"><input type="checkbox" name="unavail-flag" value="night" style="min-height:16px;width:16px;height:16px"> 洗腎晚班</label>
+          <label style="display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--text)"><input type="checkbox" name="unavail-flag" value="all" style="min-height:16px;width:16px;height:16px"> 全天預休</label>
+        </div>
+      </div>
+      <div class="field">
+        <label for="unavail-note">備註（選填）</label>
+        <input id="unavail-note" maxlength="20" placeholder="例：開會、休假" style="width:120px">
+      </div>
+      <button type="submit" class="primary">＋ 加入區間</button>
+    </form>
+
+    <strong style="font-size:13px;display:block;margin-bottom:6px">本月全員預約不可排班清單：</strong>
+    <ul id="unavail-all-list" class="unavail-list"></ul>
+  </div>
+  <div class="modal-foot">
+    <button type="button" class="primary" data-close="unavail-dialog">完成</button>
+  </div>
+</dialog>
+
+<!-- Yuli & Guanshan Fixed Weekly Template Modal -->
+<dialog id="yuli-dialog" aria-labelledby="yuli-dialog-title">
+  <div class="modal-head">
+    <h2 id="yuli-dialog-title">🏥 玉里／關山支援班固定班表</h2>
+    <button type="button" class="ghost" data-close="yuli-dialog">✕ 關閉</button>
+  </div>
+  <div class="modal-body">
+    <p style="margin:0 0 12px;font-size:13px;color:var(--muted)">
+      每月依各星期在當月的出現順序分為<strong>單週（該星期第 1、3、5 次出現）</strong>與<strong>雙週（第 2、4 次出現）</strong>；例如當月第一次出現的週一為「單週週一」，第二次出現的週一為「雙週週一」，依此類推。切換到新月份或一鍵自動排班時，皆會自動依此設定預填玉里與關山固定班（若遇該員全天預休則自動跳過）。
+    </p>
+    <div class="yuli-grid">
+      <div class="yuli-box">
+        <h3>玉里 — 單（奇數次：第1、3、5個出現）</h3>
+        <div id="yuli-odd-rows"></div>
+      </div>
+      <div class="yuli-box">
+        <h3>玉里 — 雙（偶數次：第2、4個出現）</h3>
+        <div id="yuli-even-rows"></div>
+      </div>
+    </div>
+    <div class="yuli-box" style="margin-bottom:14px">
+      <h3>玉里 — 各週 週六指定（優先於單／雙週）</h3>
+      <div id="yuli-sat-rows" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px"></div>
+    </div>
+    <div class="yuli-box">
+      <h3>關山 — 固定支援班</h3>
+      <div id="guanshan-tpl-rows" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px"></div>
+    </div>
+  </div>
+  <div class="modal-foot">
+    <button id="btn-yuli-reset" type="button" class="subtle">恢復預設玉里／關山</button>
+    <button id="btn-yuli-save" type="button" class="subtle">僅儲存設定</button>
+    <button id="btn-yuli-apply" type="button" class="primary">儲存並套用到目前區間</button>
+  </div>
+</dialog>
+
+<!-- Outpatient Clinic Time Modal -->
+<dialog id="clinic-dialog" aria-labelledby="clinic-dialog-title">
+  <div class="modal-head">
+    <h2 id="clinic-dialog-title">🩺 門診時間設定（門診時段不可排洗腎班）</h2>
+    <button type="button" class="ghost" data-close="clinic-dialog">✕ 關閉</button>
+  </div>
+  <div class="modal-body">
+    <p style="margin:0 0 12px;font-size:13px;color:var(--muted)">
+      勾選各人員每週一至週六的固定門診時段；門診為「早上」者該日不可排洗腎早班，門診為「下午」者該日不可排洗腎午班。
+    </p>
+    <div class="scroll">
+      <table class="stats-table" id="clinic-table">
+        <thead id="clinic-head"></thead>
+        <tbody id="clinic-body"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="modal-foot">
+    <button id="btn-clinic-reset" type="button" class="subtle">恢復預設門診表</button>
+    <button id="btn-clinic-save" type="button" class="primary">儲存門診設定</button>
+  </div>
+</dialog>
+
+<!-- Auto Schedule Modal -->
+<dialog id="auto-dialog" aria-labelledby="auto-dialog-title">
+  <div class="modal-head">
+    <h2 id="auto-dialog-title">✨ 一鍵自動排班</h2>
+    <button type="button" class="ghost" data-close="auto-dialog">✕ 關閉</button>
+  </div>
+  <form id="auto-form">
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:14px">
+      <p style="margin:0;font-size:13px;color:var(--muted)">
+        週日自動不排洗腎班（僅排腎科值班）；玉里／關山當日不排洗腎早／午班（可排晚班）；診所支援班當日不排洗腎班；自動避開預約不可排班日期。
+      </p>
+      <div class="field">
+        <label for="auto-mode">排班模式</label>
+        <select id="auto-mode">
+          <option value="fill">僅填補未排班的空缺（保留已手動設定的班別與休假）</option>
+          <option value="overwrite">重新排定目前區間所有人員（覆寫本區間）</option>
+        </select>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600">
+        <label style="display:flex;align-items:center;gap:8px">
+          <input id="auto-apply-yuli" type="checkbox" checked> 優先依固定班表排入玉里（每個星期的第1、2…次出現）與關山（週三早班、第1及第3個週五六）
+        </label>
+        <label style="display:flex;align-items:center;gap:8px">
+          <input id="auto-allow-combo" type="checkbox" checked> 值班日優先兼排洗腎晚班；人力不足時允許同日兼排超過 2 個洗腎班或玉里／關山兼晚班
+        </label>
+      </div>
+      <div>
+        <strong style="font-size:13px;display:block;margin-bottom:4px" id="auto-quota-title">本區間每人目標班數（留白＝不限、填 0＝不排該類班）：</strong>
+        <div style="max-height:220px;overflow:auto;border:1px solid var(--border);border-radius:9px">
+          <table class="auto-quota-table">
+            <thead>
+              <tr>
+                <th>人員</th>
+                <th class="center">洗腎班目標（早/午/晚）</th>
+                <th class="center">腎科值班目標（24h）</th>
+              </tr>
+            </thead>
+            <tbody id="auto-quota-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="subtle" data-close="auto-dialog">取消</button>
+      <button type="submit" class="primary">開始自動排班</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'shift-scheduler-v14';
+  const V13_KEY = 'shift-scheduler-v13';
+  const V12_KEY = 'shift-scheduler-v12';
+  const V11_KEY = 'shift-scheduler-v11';
+  const V10_KEY = 'shift-scheduler-v10';
+  const V9_KEY = 'shift-scheduler-v9';
+  const V8_KEY = 'shift-scheduler-v8';
+  const V7_KEY = 'shift-scheduler-v7';
+  const V6_KEY = 'shift-scheduler-v6';
+  const V5_KEY = 'shift-scheduler-v5';
+  const V4_KEY = 'shift-scheduler-v4';
+  const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
+
+  const PREFERRED_ORDER = ['徐邦治', '王智賢', '賴宇軒', '林于立', '郭秋煌', '鄧子聰', '張宇祺', '張賀翔', '王聖超', '謝肯禮'];
+
+  const DEFAULT_PEOPLE = () => [
+    { id: 'p_1', name: '徐邦治', role: '' },
+    { id: 'p_2', name: '王智賢', role: '' },
+    { id: 'p_4', name: '賴宇軒', role: '' },
+    { id: 'p_3', name: '林于立', role: '' },
+    { id: 'p_9', name: '郭秋煌', role: '' },
+    { id: 'p_7', name: '鄧子聰', role: '' },
+    { id: 'p_5', name: '張宇祺', role: '' },
+    { id: 'p_6', name: '張賀翔', role: '' },
+    { id: 'p_10', name: '王聖超', role: '' },
+    { id: 'p_8', name: '謝肯禮', role: '' }
+  ];
+
+  const SUPPORT_DEFAULTS = () => [
+    { id: 'yuli', name: '玉里', short: '玉', start: '08:00', end: '17:30', hours: 9.5, color: '#ffedd5', textColor: '#9a3412', isWork: true, category: 'support', minHeadcount: 1 },
+    { id: 'guanshan_am', name: '關山早班', short: '關早', start: '08:00', end: '12:30', hours: 4.5, color: '#fef9c3', textColor: '#854d0e', isWork: true, category: 'support', minHeadcount: 0 },
+    { id: 'guanshan', name: '關山', short: '關', start: '08:00', end: '17:30', hours: 9.5, color: '#fef3c7', textColor: '#92400e', isWork: true, category: 'support', minHeadcount: 0 },
+    { id: 'clinic_am', name: '診所早班', short: '診早', start: '08:00', end: '12:30', hours: 4.5, color: '#ccfbf1', textColor: '#115e59', isWork: true, category: 'support', minHeadcount: 0 },
+    { id: 'clinic_pm', name: '診所中班', short: '診中', start: '12:30', end: '17:30', hours: 5, color: '#a7f3d0', textColor: '#065f46', isWork: true, category: 'support', minHeadcount: 0 }
+  ];
+
+  const DEFAULT_SHIFTS = () => [
+    { id: 'morning', name: '早班', short: '早', start: '08:00', end: '12:30', hours: 4.5, color: '#fff0cb', textColor: '#7a4f01', isWork: true, category: 'dialysis', minHeadcount: 1 },
+    { id: 'afternoon', name: '午班', short: '午', start: '12:30', end: '17:30', hours: 5, color: '#d9f5ea', textColor: '#0e5b3f', isWork: true, category: 'dialysis', minHeadcount: 1 },
+    { id: 'night', name: '晚班', short: '晚', start: '17:30', end: '22:30', hours: 5, color: '#e5eaff', textColor: '#263a8a', isWork: true, category: 'dialysis', minHeadcount: 1 },
+    { id: 'oncall', name: '腎科值班', short: '值', start: '08:00', end: '08:00', hours: 24, color: '#ffe4e6', textColor: '#9f1239', isWork: true, category: 'oncall', minHeadcount: 1 },
+    ...SUPPORT_DEFAULTS(),
+    { id: 'off', name: '休假', short: '休', start: '', end: '', hours: 0, color: '#f0e6f8', textColor: '#5c2d82', isWork: false, category: 'off', minHeadcount: 0 }
+  ];
+
+  const DEFAULT_RULES = () => ({
+    enforceRest: false,
+    minRestHours: 0,
+    maxConsecutiveWorkDays: 0
+  });
+
+  function DEFAULT_YULI_TEMPLATE(peopleList = DEFAULT_PEOPLE()) {
+    const idByName = name => peopleList.find(p => p.name === name)?.id || '';
+    return {
+      odd: {
+        1: idByName('鄧子聰'),
+        2: idByName('張宇祺'),
+        3: idByName('林于立'),
+        4: idByName('鄧子聰'),
+        5: idByName('張賀翔'),
+        6: ''
+      },
+      even: {
+        1: idByName('王智賢'),
+        2: idByName('張宇祺'),
+        3: idByName('徐邦治'),
+        4: idByName('賴宇軒'),
+        5: idByName('張賀翔'),
+        6: ''
+      },
+      satByWeek: {
+        1: idByName('張宇祺'),
+        2: '',
+        3: idByName('張賀翔'),
+        4: idByName('鄧子聰'),
+        5: ''
+      }
+    };
+  }
+
+  function DEFAULT_GUANSHAN_TEMPLATE(peopleList = DEFAULT_PEOPLE()) {
+    const idByName = name => peopleList.find(p => p.name === name)?.id || '';
+    return {
+      wedAm: idByName('王聖超'),
+      week1FriSat: idByName('賴宇軒'),
+      week3FriSat: idByName('鄧子聰')
+    };
+  }
+
+  function DEFAULT_CLINIC_BLOCKS(peopleList = DEFAULT_PEOPLE()) {
+    const idByName = name => peopleList.find(p => p.name === name)?.id || '';
+    const out = {};
+    const add = (name, slots) => {
+      const pid = idByName(name);
+      if (!pid) return;
+      out[pid] = {};
+      slots.forEach(s => { out[pid][s] = true; });
+    };
+    add('徐邦治', ['1:morning', '2:morning', '5:afternoon', '6:morning']);
+    add('林于立', ['1:morning', '4:afternoon']);
+    add('賴宇軒', ['1:afternoon', '3:afternoon']);
+    add('王聖超', ['2:morning', '4:morning']);
+    add('鄧子聰', ['2:afternoon', '3:morning']);
+    add('王智賢', ['3:morning', '5:morning']);
+    add('張宇祺', ['3:morning', '3:afternoon']);
+    add('張賀翔', ['3:afternoon', '4:morning']);
+    return out;
+  }
+
+  const byId = id => document.getElementById(id);
+
+  // --- Date & Time Utilities ---
+  function addDays(date, count) {
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate() + count);
+  }
+  function mondayOf(date) {
+    return addDays(date, -((date.getDay() + 6) % 7));
+  }
+  function weekOfMonth(date) {
+    // 以「該星期在當月第幾次出現」計算：1–7日→第1次，8–14日→第2次，以此類推
+    return Math.floor((date.getDate() - 1) / 7) + 1;
+  }
+  function isOddWeek(date) {
+    return weekOfMonth(date) % 2 === 1;
+  }
+  function dateKey(date) {
+    return [
+      date.getFullYear(),
+      String(date.getMonth() + 1).padStart(2, '0'),
+      String(date.getDate()).padStart(2, '0')
+    ].join('-');
+  }
+  function parseDateKey(dk) {
+    const [y, m, d] = dk.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
+  function parseTimeMinutes(str) {
+    if (!str || !/^\d{1,2}:\d{2}$/.test(str)) return null;
+    const [h, m] = str.split(':').map(Number);
+    if (h < 0 || h > 24 || m < 0 || m >= 60) return null;
+    return h * 60 + m;
+  }
+  function computeHours(startStr, endStr) {
+    const s = parseTimeMinutes(startStr);
+    const e = parseTimeMinutes(endStr);
+    if (s === null || e === null) return 0;
+    const diff = e > s ? e - s : (1440 - s + e);
+    return Math.round((diff / 60) * 10) / 10;
+  }
+  function restGapHours(prevShift, nextShift) {
+    if (!prevShift || !nextShift || !prevShift.isWork || !nextShift.isWork) return Infinity;
+    const s1 = parseTimeMinutes(prevShift.start);
+    const e1Raw = parseTimeMinutes(prevShift.end);
+    const s2 = parseTimeMinutes(nextShift.start);
+    if (s1 === null || e1Raw === null || s2 === null) return Infinity;
+    const e1 = e1Raw <= s1 ? e1Raw + 1440 : e1Raw;
+    return ((1440 + s2) - e1) / 60;
+  }
+  function isOncallShift(shift) {
+    return Boolean(shift && shift.isWork && (shift.category === 'oncall' || shift.id === 'oncall' || shift.hours >= 24));
+  }
+  function isSupportShift(shift) {
+    return Boolean(shift && shift.isWork && shift.category === 'support');
+  }
+  function isYuliOrGuanshanShift(shift) {
+    return Boolean(shift && (shift.id === 'yuli' || shift.id === 'guanshan' || shift.id === 'guanshan_am'));
+  }
+  function isDialysisShift(shift) {
+    return Boolean(shift && shift.isWork && !isOncallShift(shift) && !isSupportShift(shift));
+  }
+  function supportBlocksDialysis(supportShift, dialysisShift) {
+    if (!isSupportShift(supportShift) || !isDialysisShift(dialysisShift)) return false;
+    if (isYuliOrGuanshanShift(supportShift) && dialysisShift.id === 'night') return false;
+    return true;
+  }
+  function supportShiftsConflict(s1, s2) {
+    if (!isSupportShift(s1) || !isSupportShift(s2) || s1.id === s2.id) return false;
+    const clinicPair = new Set(['clinic_am', 'clinic_pm']);
+    if (clinicPair.has(s1.id) && clinicPair.has(s2.id)) return false;
+    return true;
+  }
+  function hasConflictingSupport(supportList) {
+    for (let i = 0; i < supportList.length; i++) {
+      for (let j = i + 1; j < supportList.length; j++) {
+        if (supportShiftsConflict(supportList[i], supportList[j])) return true;
+      }
+    }
+    return false;
+  }
+  function hasClinicConflict(personId, dateObj, shiftId) {
+    if (shiftId !== 'morning' && shiftId !== 'afternoon') return false;
+    const dow = dateObj.getDay();
+    if (dow === 0) return false;
+    return Boolean(state?.clinicBlocks?.[personId]?.[`${dow}:${shiftId}`]);
+  }
+  const UNAVAIL_BRUSHES = [
+    { value: 'morning', label: '🚫 不可排洗腎早班' },
+    { value: 'afternoon', label: '🚫 不可排洗腎午班' },
+    { value: 'night', label: '🚫 不可排洗腎晚班' },
+    { value: 'all', label: '⛔ 全天不可排（預休）' }
+  ];
+  function getUnavailFlags(unavail) {
+    if (!unavail) return [];
+    if (unavail.all || unavail.mode === 'all') return ['all'];
+    if (Array.isArray(unavail.flags)) {
+      return [...new Set(unavail.flags.filter(f => f === 'morning' || f === 'afternoon' || f === 'night' || f === 'all'))];
+    }
+    if (unavail.mode === 'dialysis_morning') return ['morning'];
+    if (unavail.mode === 'dialysis_afternoon') return ['afternoon'];
+    if (unavail.mode === 'dialysis_night') return ['night'];
+    if (unavail.mode === 'dialysis') return ['morning', 'afternoon', 'night'];
+    return [];
+  }
+  function unavailBlocksShift(unavail, shift) {
+    if (!unavail || !shift || !shift.isWork) return false;
+    const flags = getUnavailFlags(unavail);
+    if (flags.includes('all')) return true;
+    return flags.includes(shift.id);
+  }
+  function formatUnavailSummary(unavail) {
+    const flags = getUnavailFlags(unavail);
+    if (flags.length === 0) return null;
+    if (flags.includes('all')) return { cls: 'all', short: '⛔全休', label: '⛔ 全天不可排（預休）' };
+    const nameMap = { morning: '早', afternoon: '午', night: '晚' };
+    const parts = ['morning', 'afternoon', 'night'].filter(k => flags.includes(k)).map(k => nameMap[k]);
+    if (parts.length === 0) return null;
+    return {
+      cls: 'dialysis',
+      short: '🚫不洗' + parts.join(''),
+      label: '🚫 不可排洗腎' + parts.join('／') + '班'
+    };
+  }
+  function contrastText(hex) {
+    const clean = (hex || '#ffffff').replace('#', '');
+    if (clean.length !== 6) return '#142746';
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return lum > 0.62 ? '#142746' : '#ffffff';
+  }
+  function uid(prefix = 'id') {
+    return prefix + '_' + Math.random().toString(36).slice(2, 9);
+  }
+  function parseQuotaValue(val) {
+    if (val === '' || val === null || val === undefined) return null;
+    const n = parseInt(val, 10);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  }
+
+  // --- State & Storage ---
+  let viewMode = 'month';
+  let anchorDate = new Date();
+  let activeCellKey = null;
+  let state = loadState();
+
+  function normalizeEntries(rawEntries, validShiftIds = null) {
+    const out = {};
+    if (!rawEntries || typeof rawEntries !== 'object') return out;
+    for (const [k, v] of Object.entries(rawEntries)) {
+      const arr = Array.isArray(v) ? v : (v ? [v] : []);
+      const unique = [...new Set(arr.map(String).filter(id => id && (!validShiftIds || validShiftIds.has(id))))];
+      if (unique.length > 0) out[k] = unique;
+    }
+    return out;
+  }
+
+  function normalizeState(raw) {
+    const shifts = Array.isArray(raw?.shifts) && raw.shifts.length > 0
+      ? raw.shifts.map(s => {
+          const isWork = Boolean(s.isWork);
+          const hours = Number.isFinite(Number(s.hours)) ? Number(s.hours) : 0;
+          return {
+            id: String(s.id || uid('s')),
+            name: String(s.name || '未命名').slice(0, 20),
+            short: String(s.short || s.name || '?').slice(0, 2),
+            start: s.start === '24:00' ? '00:00' : (s.start || ''),
+            end: s.end === '24:00' ? '00:00' : (s.end || ''),
+            hours,
+            color: s.color || '#eef3f8',
+            textColor: s.textColor || contrastText(s.color || '#eef3f8'),
+            isWork,
+            category: s.category || (!isWork ? 'off' : (hours >= 24 || s.id === 'oncall' ? 'oncall' : 'dialysis')),
+            minHeadcount: Math.max(0, parseInt(s.minHeadcount || 0, 10) || 0)
+          };
+        })
+      : DEFAULT_SHIFTS();
+
+    const rules = {
+      enforceRest: false,
+      minRestHours: 0,
+      maxConsecutiveWorkDays: 0
+    };
+    const people = Array.isArray(raw?.people)
+      ? raw.people.map(p => ({
+          id: String(p.id || uid('p')),
+          name: String(p.name || '').trim() || '未命名'
+        }))
+      : DEFAULT_PEOPLE();
+    const validIds = new Set(shifts.map(s => s.id));
+    const entries = normalizeEntries(raw?.entries, validIds);
+    const quotas = raw?.quotas && typeof raw.quotas === 'object' ? { ...raw.quotas } : {};
+    const unavailable = raw?.unavailable && typeof raw.unavailable === 'object' ? { ...raw.unavailable } : {};
+    const defTpl = DEFAULT_YULI_TEMPLATE(people);
+    const rawTpl = raw?.yuliTemplate;
+    const yuliTemplate = rawTpl && typeof rawTpl === 'object'
+      ? {
+          odd: { ...defTpl.odd, ...(rawTpl.odd || {}) },
+          even: { ...defTpl.even, ...(rawTpl.even || {}) },
+          satByWeek: { ...defTpl.satByWeek, ...(rawTpl.satByWeek || {}) }
+        }
+      : defTpl;
+    const defGsTpl = DEFAULT_GUANSHAN_TEMPLATE(people);
+    const rawGsTpl = raw?.guanshanTemplate;
+    const guanshanTemplate = rawGsTpl && typeof rawGsTpl === 'object'
+      ? { ...defGsTpl, ...rawGsTpl }
+      : defGsTpl;
+    const yuliInitializedMonths = raw?.yuliInitializedMonths && typeof raw.yuliInitializedMonths === 'object'
+      ? { ...raw.yuliInitializedMonths }
+      : {};
+    const guanshanInitializedMonths = raw?.guanshanInitializedMonths && typeof raw.guanshanInitializedMonths === 'object'
+      ? { ...raw.guanshanInitializedMonths }
+      : {};
+    const clinicBlocks = raw?.clinicBlocks && typeof raw.clinicBlocks === 'object'
+      ? JSON.parse(JSON.stringify(raw.clinicBlocks))
+      : DEFAULT_CLINIC_BLOCKS(people);
+    return { shifts, people, entries, rules, quotas, unavailable, yuliTemplate, guanshanTemplate, yuliInitializedMonths, guanshanInitializedMonths, clinicBlocks };
+  }
+
+  function ensureYuliForDates(dates) {
+    if (!state) return;
+    const hasYuli = state.shifts.some(s => s.id === 'yuli');
+    const hasGuanshan = state.shifts.some(s => s.id === 'guanshan' || s.id === 'guanshan_am');
+    if (!hasYuli && !hasGuanshan) return;
+
+    if (!state.yuliInitializedMonths || typeof state.yuliInitializedMonths !== 'object') {
+      state.yuliInitializedMonths = {};
+    }
+    if (!state.guanshanInitializedMonths || typeof state.guanshanInitializedMonths !== 'object') {
+      state.guanshanInitializedMonths = {};
+    }
+    const seenMonths = new Map();
+    dates.forEach(d => {
+      const mk = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      if (!seenMonths.has(mk)) seenMonths.set(mk, d);
+    });
+    let changed = false;
+    seenMonths.forEach((sampleDate, mk) => {
+      const mDates = currentMonthDates(sampleDate);
+      if (hasYuli && !state.yuliInitializedMonths[mk]) {
+        const hasAnyYuli = mDates.some(d => {
+          const dk = dateKey(d);
+          return state.people.some(p => (state.entries[p.id + '/' + dk] || []).includes('yuli'));
+        });
+        if (!hasAnyYuli) {
+          applyYuliTemplateToDates(state, mDates, false);
+        }
+        state.yuliInitializedMonths[mk] = true;
+        changed = true;
+      }
+      if (hasGuanshan && !state.guanshanInitializedMonths[mk]) {
+        const hasAnyGuanshan = mDates.some(d => {
+          const dk = dateKey(d);
+          return state.people.some(p => {
+            const ids = state.entries[p.id + '/' + dk] || [];
+            return ids.includes('guanshan') || ids.includes('guanshan_am');
+          });
+        });
+        if (!hasAnyGuanshan) {
+          applyGuanshanTemplateToDates(state, mDates, false);
+        }
+        state.guanshanInitializedMonths[mk] = true;
+        changed = true;
+      }
+    });
+    if (changed) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+    }
+  }
+
+  function guanshanTemplateSpecForDate(d, tpl = state?.guanshanTemplate, peopleList = state?.people) {
+    if (!tpl) return null;
+    const dow = d.getDay();
+    const wk = weekOfMonth(d);
+    let spec = null;
+    if (dow === 3 && tpl.wedAm) {
+      spec = { shiftId: 'guanshan_am', pid: tpl.wedAm };
+    } else if (wk === 1 && (dow === 5 || dow === 6) && tpl.week1FriSat) {
+      spec = { shiftId: 'guanshan', pid: tpl.week1FriSat };
+    } else if (wk === 3 && (dow === 5 || dow === 6) && tpl.week3FriSat) {
+      spec = { shiftId: 'guanshan', pid: tpl.week3FriSat };
+    }
+    if (!spec || !spec.pid) return null;
+    if (peopleList && !peopleList.some(p => p.id === spec.pid)) return null;
+    return spec;
+  }
+
+  function applyGuanshanTemplateToDates(targetState, dates, overwriteExisting = false) {
+    const sMap = new Map(targetState.shifts.map(s => [s.id, s]));
+    if (!sMap.has('guanshan') && !sMap.has('guanshan_am')) return 0;
+    let count = 0;
+    dates.forEach(d => {
+      const spec = guanshanTemplateSpecForDate(d, targetState.guanshanTemplate, targetState.people);
+      if (!spec || !sMap.has(spec.shiftId)) return;
+      const dk = dateKey(d);
+
+      if (overwriteExisting) {
+        targetState.people.forEach(p => {
+          const k = p.id + '/' + dk;
+          if (Array.isArray(targetState.entries[k])) {
+            const filtered = targetState.entries[k].filter(id => id !== 'guanshan' && id !== 'guanshan_am');
+            if (filtered.length > 0) targetState.entries[k] = filtered;
+            else delete targetState.entries[k];
+          }
+        });
+      } else {
+        const alreadyAssigned = targetState.people.some(p => {
+          const ids = targetState.entries[p.id + '/' + dk] || [];
+          return ids.includes(spec.shiftId);
+        });
+        if (alreadyAssigned) return;
+      }
+
+      const unavail = targetState.unavailable[spec.pid + '/' + dk];
+      if (getUnavailFlags(unavail).includes('all')) return;
+
+      const key = spec.pid + '/' + dk;
+      const curIds = Array.isArray(targetState.entries[key]) ? targetState.entries[key] : [];
+      const curShifts = curIds.map(id => sMap.get(id)).filter(Boolean);
+      const targetShift = sMap.get(spec.shiftId);
+      if (curShifts.some(s => supportBlocksDialysis(targetShift, s) || isOncallShift(s) || isSupportShift(s))) return;
+
+      targetState.entries[key] = [...curIds.filter(id => sMap.get(id)?.isWork), spec.shiftId];
+      count++;
+    });
+    return count;
+  }
+
+  function yuliTemplatePersonIdForDate(d, tpl = state?.yuliTemplate, peopleList = state?.people) {
+    const dow = d.getDay();
+    if (dow === 0 || !tpl) return '';
+    const wk = weekOfMonth(d);
+    const pid = dow === 6
+      ? ((tpl.satByWeek && tpl.satByWeek[wk]) || (wk % 2 === 1 ? tpl.odd?.[6] : tpl.even?.[6]) || '')
+      : ((wk % 2 === 1 ? tpl.odd?.[dow] : tpl.even?.[dow]) || '');
+    if (!pid) return '';
+    return peopleList && peopleList.some(p => p.id === pid) ? pid : '';
+  }
+
+  function applyYuliTemplateToDates(targetState, dates, overwriteExisting = false) {
+    if (!targetState.shifts.some(s => s.id === 'yuli')) return 0;
+    const sMap = new Map(targetState.shifts.map(s => [s.id, s]));
+    let count = 0;
+    dates.forEach(d => {
+      if (d.getDay() === 0) return;
+      const dk = dateKey(d);
+      const pid = yuliTemplatePersonIdForDate(d, targetState.yuliTemplate, targetState.people);
+      if (!pid) return;
+
+      if (overwriteExisting) {
+        targetState.people.forEach(p => {
+          const k = p.id + '/' + dk;
+          if (Array.isArray(targetState.entries[k])) {
+            const filtered = targetState.entries[k].filter(id => id !== 'yuli');
+            if (filtered.length > 0) targetState.entries[k] = filtered;
+            else delete targetState.entries[k];
+          }
+        });
+      } else {
+        const alreadyAssigned = targetState.people.some(p => (targetState.entries[p.id + '/' + dk] || []).includes('yuli'));
+        if (alreadyAssigned) return;
+      }
+
+      const unavail = targetState.unavailable[pid + '/' + dk];
+      if (getUnavailFlags(unavail).includes('all')) return;
+
+      const key = pid + '/' + dk;
+      const curIds = Array.isArray(targetState.entries[key]) ? targetState.entries[key] : [];
+      const curShifts = curIds.map(id => sMap.get(id)).filter(Boolean);
+      const yuliShiftObj = sMap.get('yuli');
+      if (curShifts.some(s => supportBlocksDialysis(yuliShiftObj, s) || isOncallShift(s) || isSupportShift(s))) return;
+
+      targetState.entries[key] = [...curIds.filter(id => sMap.get(id)?.isWork), 'yuli'];
+      count++;
+    });
+    return count;
+  }
+
+  function currentMonthDates(date = new Date()) {
+    const y = date.getFullYear();
+    const m = date.getMonth();
+    const total = new Date(y, m + 1, 0).getDate();
+    return Array.from({ length: total }, (_, i) => new Date(y, m, i + 1));
+  }
+
+  function sortPeopleByPreferredOrder(people) {
+    const orderIdx = new Map(PREFERRED_ORDER.map((n, i) => [n, i]));
+    return [...people].sort((a, b) => {
+      const ia = orderIdx.has(a.name) ? orderIdx.get(a.name) : 9999;
+      const ib = orderIdx.has(b.name) ? orderIdx.get(b.name) : 9999;
+      return ia - ib;
+    });
+  }
+
+  function loadState() {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) return normalizeState(JSON.parse(saved));
+
+      const prevRaw =
+        localStorage.getItem(V13_KEY) ||
+        localStorage.getItem(V12_KEY) ||
+        localStorage.getItem(V11_KEY) ||
+        localStorage.getItem(V10_KEY) ||
+        localStorage.getItem(V9_KEY) ||
+        localStorage.getItem(V8_KEY) ||
+        localStorage.getItem(V7_KEY) ||
+        localStorage.getItem(V6_KEY) ||
+        localStorage.getItem(V5_KEY) ||
+        localStorage.getItem(V4_KEY);
+
+      if (prevRaw) {
+        const rawObj = JSON.parse(prevRaw);
+        const parsed = normalizeState(rawObj);
+        ['郭秋煌', '王聖超'].forEach((name, idx) => {
+          if (!parsed.people.some(p => p.name === name)) {
+            parsed.people.push({ id: `p_${9 + idx}`, name, role: '' });
+          }
+        });
+        parsed.people = sortPeopleByPreferredOrder(parsed.people);
+        if (!rawObj?.yuliTemplate) {
+          parsed.yuliTemplate = DEFAULT_YULI_TEMPLATE(parsed.people);
+        }
+        if (!rawObj?.guanshanTemplate) {
+          parsed.guanshanTemplate = DEFAULT_GUANSHAN_TEMPLATE(parsed.people);
+        }
+
+        const hasSupport = parsed.shifts.some(s => s.category === 'support');
+        if (!hasSupport) {
+          const offIdx = parsed.shifts.findIndex(s => !s.isWork);
+          const toInsert = SUPPORT_DEFAULTS();
+          if (offIdx >= 0) parsed.shifts.splice(offIdx, 0, ...toInsert);
+          else parsed.shifts.push(...toInsert);
+        }
+        if (!parsed.shifts.some(s => s.id === 'guanshan_am')) {
+          const gsAmDef = SUPPORT_DEFAULTS().find(s => s.id === 'guanshan_am');
+          const gsIdx = parsed.shifts.findIndex(s => s.id === 'guanshan');
+          const offIdx = parsed.shifts.findIndex(s => !s.isWork);
+          if (gsAmDef) {
+            if (gsIdx >= 0) parsed.shifts.splice(gsIdx, 0, gsAmDef);
+            else if (offIdx >= 0) parsed.shifts.splice(offIdx, 0, gsAmDef);
+            else parsed.shifts.push(gsAmDef);
+          }
+        }
+        const clinicIdx = parsed.shifts.findIndex(s => s.id === 'clinic');
+        if (clinicIdx >= 0 && !parsed.shifts.some(s => s.id === 'clinic_am')) {
+          const defs = SUPPORT_DEFAULTS();
+          const clinicAm = defs.find(s => s.id === 'clinic_am');
+          const clinicPm = defs.find(s => s.id === 'clinic_pm');
+          parsed.shifts.splice(clinicIdx, 1, clinicAm, clinicPm);
+          Object.keys(parsed.entries).forEach(k => {
+            parsed.entries[k] = parsed.entries[k].map(id => (id === 'clinic' ? 'clinic_am' : id));
+          });
+        }
+        const updatedDefaults = {
+          morning: { name: '早班', short: '早', start: '08:00', end: '12:30', hours: 4.5, minHeadcount: 1 },
+          afternoon: { name: '午班', short: '午', start: '12:30', end: '17:30', hours: 5, minHeadcount: 1 },
+          night: { name: '晚班', short: '晚', start: '17:30', end: '22:30', hours: 5, minHeadcount: 1 },
+          yuli: { start: '08:00', end: '17:30', hours: 9.5, minHeadcount: 1 },
+          guanshan_am: { name: '關山早班', short: '關早', start: '08:00', end: '12:30', hours: 4.5, minHeadcount: 0 },
+          guanshan: { start: '08:00', end: '17:30', hours: 9.5, minHeadcount: 0 },
+          clinic_am: { name: '診所早班', short: '診早', start: '08:00', end: '12:30', hours: 4.5, minHeadcount: 0 },
+          clinic_pm: { name: '診所中班', short: '診中', start: '12:30', end: '17:30', hours: 5, minHeadcount: 0 }
+        };
+        parsed.shifts = parsed.shifts.map(s => updatedDefaults[s.id] ? { ...s, ...updatedDefaults[s.id] } : s);
+
+        const today = new Date();
+        const mDates = currentMonthDates(today);
+        const mk = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+        const hasYuliInMonth = mDates.some(d => {
+          const dk = dateKey(d);
+          return parsed.people.some(p => (parsed.entries[p.id + '/' + dk] || []).includes('yuli'));
+        });
+        if (!hasYuliInMonth) {
+          applyYuliTemplateToDates(parsed, mDates, false);
+        }
+        parsed.yuliInitializedMonths[mk] = true;
+        const hasGuanshanInMonth = mDates.some(d => {
+          const dk = dateKey(d);
+          return parsed.people.some(p => {
+            const ids = parsed.entries[p.id + '/' + dk] || [];
+            return ids.includes('guanshan') || ids.includes('guanshan_am');
+          });
+        });
+        if (!hasGuanshanInMonth) {
+          applyGuanshanTemplateToDates(parsed, mDates, false);
+        }
+        parsed.guanshanInitializedMonths[mk] = true;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+        return parsed;
+      }
+    } catch {
+      // Fallback
+    }
+    const fresh = normalizeState({});
+    const today = new Date();
+    const mDates = currentMonthDates(today);
+    const mk = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+    applyYuliTemplateToDates(fresh, mDates, false);
+    applyGuanshanTemplateToDates(fresh, mDates, false);
+    fresh.yuliInitializedMonths[mk] = true;
+    fresh.guanshanInitializedMonths[mk] = true;
+    return fresh;
+  }
+
+  function saveState(message = '已儲存變更') {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      byId('status').textContent = message + '（' + new Date().toLocaleTimeString('zh-Hant', { hour12: false }) + '）';
+    } catch {
+      byId('status').textContent = '無法寫入瀏覽器儲存空間，請使用「備份 JSON」保存資料。';
+    }
+  }
+
+  function shiftMap() {
+    return new Map(state.shifts.map(s => [s.id, s]));
+  }
+
+  function getCellShiftIds(key) {
+    const val = state.entries[key];
+    return Array.isArray(val) ? val : (val ? [val] : []);
+  }
+
+  function getCellShifts(key, sMap = shiftMap()) {
+    return getCellShiftIds(key).map(id => sMap.get(id)).filter(Boolean);
+  }
+
+  function getPeriodDates() {
+    if (viewMode === 'week') {
+      const start = mondayOf(anchorDate);
+      return Array.from({ length: 7 }, (_, i) => addDays(start, i));
+    }
+    const year = anchorDate.getFullYear();
+    const month = anchorDate.getMonth();
+    const count = new Date(year, month + 1, 0).getDate();
+    return Array.from({ length: count }, (_, i) => new Date(year, month, i + 1));
+  }
+
+  function currentQuotaKey(date = anchorDate, mode = viewMode) {
+    if (mode === 'week') return 'W:' + dateKey(mondayOf(date));
+    return 'M:' + date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0');
+  }
+
+  function prevQuotaKey() {
+    if (viewMode === 'week') return currentQuotaKey(addDays(anchorDate, -7), 'week');
+    return currentQuotaKey(new Date(anchorDate.getFullYear(), anchorDate.getMonth() - 1, 1), 'month');
+  }
+
+  function getPersonQuota(personId, qKey = currentQuotaKey()) {
+    const q = state.quotas[qKey]?.[personId];
+    return {
+      dialysis: parseQuotaValue(q?.dialysis),
+      oncall: parseQuotaValue(q?.oncall)
+    };
+  }
+
+  function setPersonQuota(personId, field, value, qKey = currentQuotaKey()) {
+    if (!state.quotas[qKey]) state.quotas[qKey] = {};
+    const cur = getPersonQuota(personId, qKey);
+    cur[field] = parseQuotaValue(value);
+    state.quotas[qKey][personId] = cur;
+  }
+
+  // --- Rule Checking Engine (Multi-Shift + Sunday + Support Exclusion + Combo Red Reminder) ---
+  function evaluateConflicts(periodDates) {
+    const sMap = shiftMap();
+    const rules = state.rules;
+    const cellConflicts = new Map();
+    const items = [];
+
+    const addCellConflict = (pId, dKey, msg) => {
+      const k = pId + '/' + dKey;
+      if (!cellConflicts.has(k)) cellConflicts.set(k, []);
+      cellConflicts.get(k).push(msg);
+    };
+
+    const startDate = periodDates[0];
+    const endDate = periodDates[periodDates.length - 1];
+    const lookbackStart = addDays(startDate, -14);
+    const totalDays = Math.round((endDate - lookbackStart) / 86400000) + 1;
+    const periodKeySet = new Set(periodDates.map(dateKey));
+
+    state.people.forEach(person => {
+      let prevWorkShifts = [];
+      let prevDateStr = null;
+
+      for (let i = 0; i < totalDays; i++) {
+        const d = addDays(lookbackStart, i);
+        const dk = dateKey(d);
+        const dayShifts = getCellShifts(person.id + '/' + dk, sMap);
+        const workShifts = dayShifts.filter(s => s.isWork);
+
+        if (workShifts.length > 0) {
+          if (periodKeySet.has(dk)) {
+            const dialysisList = workShifts.filter(isDialysisShift);
+            const supportList = workShifts.filter(isSupportShift);
+            const oncallList = workShifts.filter(isOncallShift);
+            const unavail = state.unavailable[person.id + '/' + dk];
+
+            // 1. Sunday has no dialysis shifts and no support shifts
+            if (d.getDay() === 0 && dialysisList.length > 0) {
+              const names = dialysisList.map(s => s.name).join('、');
+              const msg = `週日無洗腎班（卻排了 ${names}）`;
+              addCellConflict(person.id, dk, msg);
+              items.push({ type: 'hard', personId: person.id, personName: person.name, dateKey: dk, message: `${person.name} 於 ${dk}（週日）${msg}` });
+            }
+            if (d.getDay() === 0 && supportList.length > 0) {
+              const names = supportList.map(s => s.name).join('、');
+              const msg = `週日無支援班（卻排了 ${names}）`;
+              addCellConflict(person.id, dk, msg);
+              items.push({ type: 'hard', personId: person.id, personName: person.name, dateKey: dk, message: `${person.name} 於 ${dk}（週日）${msg}` });
+            }
+
+            // 2. Support shift coexistence with dialysis (玉里/關山可兼排洗腎晚班，不可兼排早/午班；診所不可兼排洗腎班)
+            const blockedDialysis = dialysisList.filter(ds => supportList.some(ss => supportBlocksDialysis(ss, ds)));
+            if (blockedDialysis.length > 0) {
+              const blockingSupports = supportList.filter(ss => blockedDialysis.some(ds => supportBlocksDialysis(ss, ds)));
+              const sNames = blockingSupports.map(s => s.name).join('、');
+              const dNames = blockedDialysis.map(s => s.name).join('、');
+              const msg = `支援班（${sNames}）當日不可兼排洗腎班（${dNames}）`;
+              addCellConflict(person.id, dk, msg);
+              items.push({ type: 'hard', personId: person.id, personName: person.name, dateKey: dk, message: `${person.name} 於 ${dk} ${msg}` });
+            }
+
+            // 3. Oncall + Support shift (腎科值班 + 玉里/關山/診所) triggers red warning
+            if (oncallList.length > 0 && supportList.length > 0) {
+              const sNames = supportList.map(s => s.name).join('、');
+              const msg = `腎科值班與支援班（${sNames}）同日兼排警示`;
+              addCellConflict(person.id, dk, msg);
+              items.push({ type: 'hard', personId: person.id, personName: person.name, dateKey: dk, message: `${person.name} 於 ${dk} ${msg}` });
+            }
+
+            // 3.5 Multiple support shifts from different locations (玉里/關山/診所) cannot appear together (診所早班+診所中班可同時排)
+            if (hasConflictingSupport(supportList)) {
+              const sNames = supportList.map(s => s.name).join('、');
+              const msg = `支援班（${sNames}）不可同日同時排班`;
+              addCellConflict(person.id, dk, msg);
+              items.push({ type: 'hard', personId: person.id, personName: person.name, dateKey: dk, message: `${person.name} 於 ${dk} ${msg}` });
+            }
+
+            // 4. Unavailable requests
+            if (unavail) {
+              const blocked = workShifts.filter(s => unavailBlocksShift(unavail, s));
+              if (blocked.length > 0) {
+                const noteStr = unavail.note ? `（${unavail.note}）` : '';
+                const summary = formatUnavailSummary(unavail);
+                const labelTxt = summary ? summary.label.replace(/^[^ ]+ /, '') : '預約不可排班';
+                const msg = `違反預約${labelTxt}${noteStr}（已排 ${blocked.map(s => s.name).join('＋')}）`;
+                addCellConflict(person.id, dk, msg);
+                items.push({ type: 'hard', personId: person.id, personName: person.name, dateKey: dk, message: `${person.name} 於 ${dk} ${msg}` });
+              }
+            }
+
+            // 4.5 Outpatient clinic time conflicts (門診時段不可排洗腎早/午班)
+            const clinicConflicts = dialysisList.filter(ds => hasClinicConflict(person.id, d, ds.id));
+            if (clinicConflicts.length > 0) {
+              const dNames = clinicConflicts.map(s => s.name).join('、');
+              const msg = `門診時間不可排洗腎班（${dNames}）`;
+              addCellConflict(person.id, dk, msg);
+              items.push({ type: 'hard', personId: person.id, personName: person.name, dateKey: dk, message: `${person.name} 於 ${dk} ${msg}` });
+            }
+
+            // 5. Minimum rest gap between consecutive days (worst pair across yesterday's & today's work shifts)
+            if (rules.enforceRest && prevWorkShifts.length > 0 && prevDateStr === dateKey(addDays(d, -1))) {
+              let minGap = Infinity;
+              let minPair = null;
+              prevWorkShifts.forEach(ps => {
+                workShifts.forEach(ns => {
+                  const g = restGapHours(ps, ns);
+                  if (g < minGap) {
+                    minGap = g;
+                    minPair = [ps, ns];
+                  }
+                });
+              });
+              if (minGap < rules.minRestHours && minPair) {
+                const msg = `輪班間隔僅 ${Math.round(minGap * 10) / 10} 小時（${minPair[0].name}→${minPair[1].name}，低於 ${rules.minRestHours} 小時）`;
+                addCellConflict(person.id, dk, msg);
+                items.push({ type: 'hard', personId: person.id, personName: person.name, dateKey: dk, message: `${person.name} 於 ${dk} ${msg}` });
+              }
+            }
+          }
+          prevWorkShifts = workShifts;
+          prevDateStr = dk;
+        } else {
+          prevWorkShifts = [];
+          prevDateStr = null;
+        }
+      }
+    });
+
+    // 7. Saturday and Sunday on-call must be the same person
+    periodDates.forEach(d => {
+      if (d.getDay() !== 0) return;
+      const sunDk = dateKey(d);
+      const satDk = dateKey(addDays(d, -1));
+      const satOncall = state.people.filter(p => getCellShifts(p.id + '/' + satDk, sMap).some(isOncallShift));
+      const sunOncall = state.people.filter(p => getCellShifts(p.id + '/' + sunDk, sMap).some(isOncallShift));
+      if (satOncall.length > 0 && sunOncall.length > 0) {
+        const satIds = satOncall.map(p => p.id).sort().join(',');
+        const sunIds = sunOncall.map(p => p.id).sort().join(',');
+        if (satIds !== sunIds) {
+          const satNames = satOncall.map(p => p.name).join('、');
+          const sunNames = sunOncall.map(p => p.name).join('、');
+          const msg = `週六與週日腎科值班須為同一人（${satDk} 週六為 ${satNames}，${sunDk} 週日為 ${sunNames}）`;
+          sunOncall.forEach(p => addCellConflict(p.id, sunDk, msg));
+          items.push({ type: 'hard', personId: sunOncall[0].id, personName: sunNames, dateKey: sunDk, message: msg });
+        }
+      }
+    });
+
+    // 8. Every work shift can only be assigned to at most 1 person per day
+    const workShiftList = state.shifts.filter(s => s.isWork);
+    periodDates.forEach(d => {
+      const dk = dateKey(d);
+      workShiftList.forEach(s => {
+        const assignedPeople = state.people.filter(p => getCellShiftIds(p.id + '/' + dk).includes(s.id));
+        if (assignedPeople.length > 1) {
+          const names = assignedPeople.map(p => p.name).join('、');
+          const msg = `「${s.name}」重複排班（${names}，每個班只能 1 人）`;
+          assignedPeople.forEach(p => addCellConflict(p.id, dk, msg));
+          items.push({ type: 'hard', personId: assignedPeople[0].id, personName: names, dateKey: dk, message: `${dk} ${msg}` });
+        }
+      });
+    });
+
+    return { cellConflicts, items };
+  }
+
+  // --- Quota-Aware Auto Scheduler ---
+  function runAutoSchedule(mode, headcounts, options) {
+    const { allowCombo, applyYuliTpl } = options;
+    const periodDates = getPeriodDates();
+    const sMap = shiftMap();
+    const workShifts = state.shifts.filter(s => s.isWork);
+    const rules = state.rules;
+    const qKey = currentQuotaKey();
+
+    if (state.people.length === 0 || workShifts.length === 0) {
+      return { assigned: 0, unfulfilled: 0 };
+    }
+
+    if (mode === 'overwrite') {
+      state.people.forEach(p => {
+        periodDates.forEach(d => {
+          delete state.entries[p.id + '/' + dateKey(d)];
+        });
+      });
+    }
+
+    // Snapshot pre-existing dialysis entries so 'fill' mode doesn't swap user's manual entries
+    const lockedDialysis = new Set();
+    if (mode !== 'overwrite') {
+      periodDates.forEach(d => {
+        const dk = dateKey(d);
+        state.people.forEach(p => {
+          if (getCellShifts(p.id + '/' + dk, sMap).some(isDialysisShift)) {
+            lockedDialysis.add(p.id + '/' + dk);
+          }
+        });
+      });
+    }
+
+    const dialysisCount = new Map(state.people.map(p => [p.id, 0]));
+    const oncallCount = new Map(state.people.map(p => [p.id, 0]));
+    const supportCount = new Map(state.people.map(p => [p.id, 0]));
+    const specificShiftCount = new Map(state.people.map(p => [p.id, {}]));
+    const lastOncallIndex = new Map(state.people.map(p => [p.id, -99]));
+
+    periodDates.forEach((d, dayIdx) => {
+      const dk = dateKey(d);
+      state.people.forEach(p => {
+        const dayShifts = getCellShifts(p.id + '/' + dk, sMap);
+        dayShifts.forEach(s => {
+          if (!s.isWork) return;
+          const sc = specificShiftCount.get(p.id);
+          sc[s.id] = (sc[s.id] || 0) + 1;
+          if (isOncallShift(s)) {
+            oncallCount.set(p.id, oncallCount.get(p.id) + 1);
+            lastOncallIndex.set(p.id, dayIdx);
+          } else if (isSupportShift(s)) {
+            supportCount.set(p.id, supportCount.get(p.id) + 1);
+          } else {
+            dialysisCount.set(p.id, dialysisCount.get(p.id) + 1);
+          }
+        });
+      });
+    });
+
+    // Prioritize: 24h oncall -> support shifts, then assign dialysis shifts proportionally per day
+    const nonDialysisWorkShifts = workShifts
+      .filter(s => !isDialysisShift(s))
+      .sort((a, b) => (isOncallShift(a) ? 0 : 1) - (isOncallShift(b) ? 0 : 1));
+    const dialysisShifts = workShifts.filter(isDialysisShift);
+    const totalDialysisDailyWeight = dialysisShifts.reduce(
+      (sum, s) => sum + Math.max(0, Number(headcounts[s.id] ?? s.minHeadcount ?? 0)),
+      0
+    );
+
+    const canTakeShift = (p, shift, d, dk, prevDk, nextDk, allowStackingToday) => {
+      const oncall = isOncallShift(shift);
+      const support = isSupportShift(shift);
+      const dialysis = isDialysisShift(shift);
+      const curShifts = getCellShifts(p.id + '/' + dk, sMap);
+      const curWorkShifts = curShifts.filter(s => s.isWork);
+
+      if (curShifts.some(s => s.id === shift.id)) return false;
+      if (curShifts.some(s => !s.isWork)) return false;
+      if (state.people.some(other => other.id !== p.id && getCellShiftIds(other.id + '/' + dk).includes(shift.id))) return false;
+
+      if (!allowStackingToday && curWorkShifts.length > 0) return false;
+      if (allowStackingToday && curWorkShifts.length > 0) {
+        // Yuli/Guanshan may combine with dialysis night shift; dialysis shifts (早/午/晚) may stack on the same day; never combine oncall + support or conflicting support shifts
+        if (dialysis && curWorkShifts.some(ss => supportBlocksDialysis(ss, shift))) return false;
+        if (support && curWorkShifts.some(ds => supportBlocksDialysis(shift, ds))) return false;
+        if (support && (curWorkShifts.some(s => supportShiftsConflict(shift, s)) || curWorkShifts.some(isOncallShift))) return false;
+        if (oncall && curWorkShifts.some(isSupportShift)) return false;
+      }
+
+      const unavail = state.unavailable[p.id + '/' + dk];
+      if (unavailBlocksShift(unavail, shift)) return false;
+      if (hasClinicConflict(p.id, d, shift.id)) return false;
+
+      if (!support) {
+        const quota = getPersonQuota(p.id, qKey);
+        const target = oncall ? quota.oncall : quota.dialysis;
+        const cur = oncall ? oncallCount.get(p.id) : dialysisCount.get(p.id);
+        if (target !== null && cur >= target) return false;
+      }
+
+      if (rules.enforceRest) {
+        const prevWork = getCellShifts(p.id + '/' + prevDk, sMap).filter(s => s.isWork);
+        if (prevWork.some(ps => restGapHours(ps, shift) < rules.minRestHours)) return false;
+        const nextWork = getCellShifts(p.id + '/' + nextDk, sMap).filter(s => s.isWork);
+        if (nextWork.some(ns => restGapHours(shift, ns) < rules.minRestHours)) return false;
+      }
+      return true;
+    };
+
+    const activeDialysisShifts = dialysisShifts.filter(
+      ds => Math.max(0, Number(headcounts[ds.id] ?? ds.minHeadcount ?? 0)) > 0
+    );
+
+    const dialysisPropImbalance = (personId, assignedShift) => {
+      if (activeDialysisShifts.length <= 1 || totalDialysisDailyWeight <= 0) return 0;
+      const newTotal = dialysisCount.get(personId) + 1;
+      const sc = specificShiftCount.get(personId);
+      const q = getPersonQuota(personId, qKey);
+      let err = 0;
+      let minC = Infinity;
+      let maxC = -Infinity;
+      activeDialysisShifts.forEach(ds => {
+        const w = Math.max(0, Number(headcounts[ds.id] ?? ds.minHeadcount ?? 0));
+        const prop = w / totalDialysisDailyWeight;
+        const newCnt = (sc[ds.id] || 0) + (ds.id === assignedShift.id ? 1 : 0);
+        if (newCnt < minC) minC = newCnt;
+        if (newCnt > maxC) maxC = newCnt;
+        const expected = newTotal * prop;
+        err += Math.pow(newCnt - expected, 2) / prop;
+        if (q.dialysis !== null && q.dialysis > 0 && newCnt > Math.ceil(q.dialysis * prop)) {
+          err += 100;
+        }
+      });
+      const spread = maxC - minC;
+      // Slight preference for placing night shift earlier in a person's schedule when not over-allocated
+      const nightBias = assignedShift.id === 'night' ? -0.15 : 0;
+      return err + spread * spread * 4 + nightBias;
+    };
+
+    const isOncallOnDate = (personId, dk) =>
+      getCellShifts(personId + '/' + dk, sMap).some(isOncallShift);
+
+    const nightShiftObj = activeDialysisShifts.find(ds => ds.id === 'night');
+    const nightWeight = nightShiftObj ? Math.max(0, Number(headcounts.night ?? nightShiftObj.minHeadcount ?? 0)) : 0;
+    const nightProp = totalDialysisDailyWeight > 0 && nightWeight > 0 ? nightWeight / totalDialysisDailyWeight : 1 / 3;
+    const nonSundayPeriodDays = periodDates.filter(d => d.getDay() !== 0).length;
+    const avgDialysisPerPerson = (nonSundayPeriodDays * totalDialysisDailyWeight) / Math.max(1, state.people.length);
+    const fairNightCap = personId => {
+      const q = getPersonQuota(personId, qKey);
+      if (q.dialysis !== null) return Math.ceil(q.dialysis * nightProp);
+      return Math.ceil(Math.max(avgDialysisPerPerson, dialysisCount.get(personId) + 1) * nightProp);
+    };
+
+    const dialysisCandidateRank = (p, dk, shift = null) => {
+      const todayWorkShifts = getCellShifts(p.id + '/' + dk, sMap).filter(s => s.isWork);
+      const todayWork = todayWorkShifts.length;
+      const oncallToday = todayWorkShifts.some(isOncallShift);
+      const curNight = specificShiftCount.get(p.id)?.night || 0;
+      const preferNightWithOncall = Boolean(shift && shift.id === 'night' && oncallToday && curNight < fairNightCap(p.id));
+      const q = getPersonQuota(p.id, qKey);
+      const ca = dialysisCount.get(p.id);
+      const hasNeed = q.dialysis !== null && ca < q.dialysis ? 0 : 1;
+      const ratio = q.dialysis !== null && q.dialysis > 0 ? ca / q.dialysis : ca / 100;
+      const tot = dialysisCount.get(p.id) + oncallCount.get(p.id) + supportCount.get(p.id);
+      const workPenalty = preferNightWithOncall ? -5000 : todayWork * 10000;
+      return workPenalty + hasNeed * 1000 + ratio * 100 + ca * 2 + tot * 0.1;
+    };
+
+    let assigned = 0;
+    let unfulfilled = 0;
+    const periodKeySet = new Set(periodDates.map(dateKey));
+
+    // Step 0: Apply Yuli & Guanshan fixed templates first so 腎科值班 & 洗腎 avoid colliding with 玉里／關山
+    const yuliShift = sMap.get('yuli');
+    const yuliTarget = yuliShift ? Math.max(0, Number(headcounts.yuli ?? yuliShift.minHeadcount ?? 0)) : 0;
+    if (applyYuliTpl && yuliShift && yuliTarget > 0) {
+      periodDates.forEach(d => {
+        if (d.getDay() === 0) return;
+        const dk = dateKey(d);
+        const curYuli = state.people.filter(p => getCellShiftIds(p.id + '/' + dk).includes('yuli')).length;
+        if (curYuli >= yuliTarget) return;
+        const tplPid = yuliTemplatePersonIdForDate(d);
+        if (!tplPid) return;
+        const tplPerson = state.people.find(p => p.id === tplPid);
+        if (!tplPerson) return;
+        const prevDk = dateKey(addDays(d, -1));
+        const nextDk = dateKey(addDays(d, 1));
+        if (!canTakeShift(tplPerson, yuliShift, d, dk, prevDk, nextDk, false)) return;
+
+        const key = tplPerson.id + '/' + dk;
+        state.entries[key] = ['yuli'];
+        const sc = specificShiftCount.get(tplPerson.id);
+        sc.yuli = (sc.yuli || 0) + 1;
+        supportCount.set(tplPerson.id, supportCount.get(tplPerson.id) + 1);
+        assigned++;
+      });
+    }
+    if (applyYuliTpl) {
+      periodDates.forEach(d => {
+        const spec = guanshanTemplateSpecForDate(d);
+        if (!spec) return;
+        const gsShift = sMap.get(spec.shiftId);
+        if (!gsShift) return;
+        const dk = dateKey(d);
+        const alreadyAssigned = state.people.some(p => getCellShiftIds(p.id + '/' + dk).includes(spec.shiftId));
+        if (alreadyAssigned) return;
+        const tplPerson = state.people.find(p => p.id === spec.pid);
+        if (!tplPerson) return;
+        const prevDk = dateKey(addDays(d, -1));
+        const nextDk = dateKey(addDays(d, 1));
+        if (!canTakeShift(tplPerson, gsShift, d, dk, prevDk, nextDk, false)) return;
+
+        const key = tplPerson.id + '/' + dk;
+        state.entries[key] = [spec.shiftId];
+        const sc = specificShiftCount.get(tplPerson.id);
+        sc[spec.shiftId] = (sc[spec.shiftId] || 0) + 1;
+        supportCount.set(tplPerson.id, supportCount.get(tplPerson.id) + 1);
+        assigned++;
+      });
+    }
+
+    const nearestOncallGap = (personId, dayIdx) => {
+      let minGap = 999;
+      periodDates.forEach((pd, idx) => {
+        if (getCellShifts(personId + '/' + dateKey(pd), sMap).some(isOncallShift)) {
+          minGap = Math.min(minGap, Math.abs(idx - dayIdx));
+        }
+      });
+      return minGap;
+    };
+
+    const assignNonDialysisShiftForDay = (d, dayIdx, shift) => {
+      const dk = dateKey(d);
+      const isSunday = d.getDay() === 0;
+      const isSaturday = d.getDay() === 6;
+      const prevDk = dateKey(addDays(d, -1));
+      const nextDate = addDays(d, 1);
+      const nextDk = dateKey(nextDate);
+      const oncall = isOncallShift(shift);
+      const support = isSupportShift(shift);
+      if (isSunday && support) return;
+
+      const targetHeadcount = Math.min(1, Math.max(0, Number(headcounts[shift.id] ?? shift.minHeadcount ?? 0)));
+      let currentHeadcount = state.people.filter(p => getCellShiftIds(p.id + '/' + dk).includes(shift.id)).length;
+
+      const sunInPeriod = oncall && isSaturday && periodKeySet.has(nextDk);
+      const sunPreIds = sunInPeriod
+        ? new Set(state.people.filter(p => getCellShiftIds(p.id + '/' + nextDk).includes(shift.id)).map(p => p.id))
+        : new Set();
+      const satPreIds = oncall && isSunday
+        ? new Set(state.people.filter(p => getCellShiftIds(p.id + '/' + prevDk).includes(shift.id)).map(p => p.id))
+        : new Set();
+
+      const canAlsoSundayOncall = p => {
+        if (!sunInPeriod) return false;
+        if (!canTakeShift(p, shift, nextDate, nextDk, dk, dateKey(addDays(nextDate, 1)), false)) return false;
+        const q = getPersonQuota(p.id, qKey);
+        if (q.oncall !== null && oncallCount.get(p.id) + 2 > q.oncall) return false;
+        return true;
+      };
+
+      while (currentHeadcount < targetHeadcount) {
+        let eligible = state.people.filter(p => canTakeShift(p, shift, d, dk, prevDk, nextDk, false));
+        if (eligible.length === 0 && allowCombo && (shift.id === 'clinic_am' || shift.id === 'clinic_pm')) {
+          eligible = state.people.filter(p => canTakeShift(p, shift, d, dk, prevDk, nextDk, true));
+        }
+        if (eligible.length === 0) {
+          unfulfilled++;
+          break;
+        }
+
+        eligible.sort((a, b) => {
+          if (!support) {
+            // Enforce Saturday-Sunday same-person on-call pairing
+            if (isSunday && satPreIds.size > 0) {
+              const matchA = satPreIds.has(a.id) ? 1 : 0;
+              const matchB = satPreIds.has(b.id) ? 1 : 0;
+              if (matchA !== matchB) return matchB - matchA;
+            }
+            if (sunInPeriod) {
+              const sunMatchA = sunPreIds.has(a.id) ? 1 : 0;
+              const sunMatchB = sunPreIds.has(b.id) ? 1 : 0;
+              if (sunMatchA !== sunMatchB) return sunMatchB - sunMatchA;
+              const bothA = canAlsoSundayOncall(a) ? 1 : 0;
+              const bothB = canAlsoSundayOncall(b) ? 1 : 0;
+              if (bothA !== bothB) return bothB - bothA;
+            }
+
+            const qa = getPersonQuota(a.id, qKey);
+            const qb = getPersonQuota(b.id, qKey);
+            const ta = qa.oncall;
+            const tb = qb.oncall;
+            const ca = oncallCount.get(a.id);
+            const cb = oncallCount.get(b.id);
+            const hasNeedA = ta !== null && ca < ta ? 1 : 0;
+            const hasNeedB = tb !== null && cb < tb ? 1 : 0;
+            if (hasNeedA !== hasNeedB) return hasNeedB - hasNeedA;
+            if (ta !== null && tb !== null && ta > 0 && tb > 0 && Math.abs(ca / ta - cb / tb) > 1e-6) {
+              return ca / ta - cb / tb;
+            }
+            const gapA = nearestOncallGap(a.id, dayIdx);
+            const gapB = nearestOncallGap(b.id, dayIdx);
+            if (gapA !== gapB) return gapB - gapA;
+            if (ca !== cb) return ca - cb;
+          } else {
+            const sa = supportCount.get(a.id);
+            const sb = supportCount.get(b.id);
+            if (sa !== sb) return sa - sb;
+            const specA = specificShiftCount.get(a.id)[shift.id] || 0;
+            const specB = specificShiftCount.get(b.id)[shift.id] || 0;
+            if (specA !== specB) return specA - specB;
+          }
+          const totA = dialysisCount.get(a.id) + oncallCount.get(a.id) + supportCount.get(a.id);
+          const totB = dialysisCount.get(b.id) + oncallCount.get(b.id) + supportCount.get(b.id);
+          return totA - totB;
+        });
+
+        const chosen = eligible[0];
+        const key = chosen.id + '/' + dk;
+        state.entries[key] = [...getCellShiftIds(key).filter(id => sMap.get(id)?.isWork), shift.id];
+        const sc = specificShiftCount.get(chosen.id);
+        sc[shift.id] = (sc[shift.id] || 0) + 1;
+        if (oncall) {
+          oncallCount.set(chosen.id, oncallCount.get(chosen.id) + 1);
+          lastOncallIndex.set(chosen.id, dayIdx);
+
+          // Auto-pair Sunday with Saturday's on-call person
+          if (sunInPeriod) {
+            const sunCurCount = state.people.filter(p => getCellShiftIds(p.id + '/' + nextDk).includes(shift.id)).length;
+            const qChosen = getPersonQuota(chosen.id, qKey);
+            const quotaAllowsSun = qChosen.oncall === null || oncallCount.get(chosen.id) + 1 <= qChosen.oncall;
+            if (
+              sunCurCount < targetHeadcount &&
+              quotaAllowsSun &&
+              canTakeShift(chosen, shift, nextDate, nextDk, dk, dateKey(addDays(nextDate, 1)), false)
+            ) {
+              const sunKey = chosen.id + '/' + nextDk;
+              state.entries[sunKey] = [...getCellShiftIds(sunKey).filter(id => sMap.get(id)?.isWork), shift.id];
+              sc[shift.id] = (sc[shift.id] || 0) + 1;
+              oncallCount.set(chosen.id, oncallCount.get(chosen.id) + 1);
+              lastOncallIndex.set(chosen.id, dayIdx + 1);
+              assigned++;
+            }
+          }
+        } else {
+          supportCount.set(chosen.id, supportCount.get(chosen.id) + 1);
+        }
+        assigned++;
+        currentHeadcount++;
+      }
+    };
+
+    // Step 1A: Schedule weekend (Sat+Sun) on-call pairs FIRST so 2-day pairing doesn't fail due to weekday quota exhaustion
+    const oncallWorkShifts = nonDialysisWorkShifts.filter(isOncallShift);
+    const supportWorkShifts = nonDialysisWorkShifts.filter(isSupportShift);
+    periodDates.forEach((d, dayIdx) => {
+      if (d.getDay() === 6 || d.getDay() === 0) {
+        oncallWorkShifts.forEach(shift => assignNonDialysisShiftForDay(d, dayIdx, shift));
+      }
+    });
+
+    // Step 1B: Remaining weekday on-call & all Mon-Sat support shifts
+    periodDates.forEach((d, dayIdx) => {
+      if (d.getDay() !== 6 && d.getDay() !== 0) {
+        oncallWorkShifts.forEach(shift => assignNonDialysisShiftForDay(d, dayIdx, shift));
+      }
+      supportWorkShifts.forEach(shift => assignNonDialysisShiftForDay(d, dayIdx, shift));
+    });
+
+    // Step 1C: Saturday special rule — 鄧/張賀/張宇/林/賴/郭 on-call takes Sat 早+午+晚; 徐/王 on-call delegates Sat 早+午+晚 to 張宇祺 -> 鄧子聰 -> 張賀翔 (who hasn't had Sat dialysis this month)
+    const SAT_SELF_NAMES = new Set(['鄧子聰', '張賀翔', '張宇祺', '林于立', '賴宇軒', '郭秋煌']);
+    const SAT_BACKUP_ORDER = ['張宇祺', '鄧子聰', '張賀翔'];
+    const satDialysisByMonth = new Map();
+    const getSatDialysisSet = d => {
+      const mk = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      if (!satDialysisByMonth.has(mk)) {
+        const set = new Set();
+        currentMonthDates(d).forEach(md => {
+          if (md.getDay() !== 6) return;
+          const mdk = dateKey(md);
+          state.people.forEach(p => {
+            if (getCellShifts(p.id + '/' + mdk, sMap).some(isDialysisShift)) set.add(p.id);
+          });
+        });
+        satDialysisByMonth.set(mk, set);
+      }
+      return satDialysisByMonth.get(mk);
+    };
+
+    periodDates.forEach(d => {
+      if (d.getDay() !== 6) return;
+      const dk = dateKey(d);
+      const satOncall = state.people.find(p => getCellShifts(p.id + '/' + dk, sMap).some(isOncallShift));
+      if (!satOncall) return;
+
+      const missingSatShifts = ['morning', 'afternoon', 'night']
+        .map(id => sMap.get(id))
+        .filter(s => {
+          if (!s || !s.isWork) return false;
+          const target = Math.min(1, Math.max(0, Number(headcounts[s.id] ?? s.minHeadcount ?? 0)));
+          const cur = state.people.filter(p => getCellShiftIds(p.id + '/' + dk).includes(s.id)).length;
+          return cur < target;
+        });
+      if (missingSatShifts.length === 0) return;
+
+      const canPersonTakeSatShift = (person, s) => {
+        const curIds = getCellShiftIds(person.id + '/' + dk);
+        if (curIds.includes(s.id)) return false;
+        if (curIds.some(id => !sMap.get(id)?.isWork)) return false;
+        if (unavailBlocksShift(state.unavailable[person.id + '/' + dk], s)) return false;
+        if (hasClinicConflict(person.id, d, s.id)) return false;
+        const curSupport = getCellShifts(person.id + '/' + dk, sMap).filter(isSupportShift);
+        if (curSupport.some(ss => supportBlocksDialysis(ss, s))) return false;
+        return true;
+      };
+
+      const satSet = getSatDialysisSet(d);
+      let targetPerson = null;
+
+      if (SAT_SELF_NAMES.has(satOncall.name)) {
+        targetPerson = satOncall;
+      } else if (satOncall.name === '徐邦治' || satOncall.name === '王智賢') {
+        for (const name of SAT_BACKUP_ORDER) {
+          const cand = state.people.find(p => p.name === name);
+          if (!cand || satSet.has(cand.id)) continue;
+          const candWork = getCellShifts(cand.id + '/' + dk, sMap).filter(s => s.isWork);
+          if (candWork.length > 0) continue;
+          const q = getPersonQuota(cand.id, qKey);
+          if (q.dialysis !== null && dialysisCount.get(cand.id) + missingSatShifts.length > q.dialysis) continue;
+          if (!missingSatShifts.every(s => canPersonTakeSatShift(cand, s))) continue;
+          targetPerson = cand;
+          break;
+        }
+      }
+
+      if (targetPerson) {
+        const key = targetPerson.id + '/' + dk;
+        const sc = specificShiftCount.get(targetPerson.id);
+        missingSatShifts.forEach(s => {
+          const q = getPersonQuota(targetPerson.id, qKey);
+          if (q.dialysis !== null && dialysisCount.get(targetPerson.id) >= q.dialysis) return;
+          if (!canPersonTakeSatShift(targetPerson, s)) return;
+          state.entries[key] = [...getCellShiftIds(key).filter(id => sMap.get(id)?.isWork), s.id];
+          sc[s.id] = (sc[s.id] || 0) + 1;
+          dialysisCount.set(targetPerson.id, dialysisCount.get(targetPerson.id) + 1);
+          assigned++;
+        });
+        if (getCellShifts(key, sMap).some(isDialysisShift)) {
+          lockedDialysis.add(key);
+          satSet.add(targetPerson.id);
+        }
+      }
+    });
+
+    periodDates.forEach((d, dayIdx) => {
+      const dk = dateKey(d);
+      const isSunday = d.getDay() === 0;
+      const prevDk = dateKey(addDays(d, -1));
+      const nextDate = addDays(d, 1);
+      const nextDk = dateKey(nextDate);
+
+      // Step 2: Dialysis shifts (Mon-Sat only, proportionally balanced across 早/午/晚 per person)
+      if (!isSunday) {
+        const neededSlots = [];
+        const orderedDialysis = [...dialysisShifts].sort((a, b) => (b.id === 'night' ? 1 : 0) - (a.id === 'night' ? 1 : 0));
+        orderedDialysis.forEach(s => {
+          const target = Math.min(1, Math.max(0, Number(headcounts[s.id] ?? s.minHeadcount ?? 0)));
+          const cur = state.people.filter(p => getCellShiftIds(p.id + '/' + dk).includes(s.id)).length;
+          for (let k = cur; k < target; k++) neededSlots.push(s);
+        });
+
+        if (neededSlots.length > 0 && neededSlots.length <= 4) {
+          // Exact matching over today's slots to minimize quota deficit + proportional 早/午/晚 imbalance
+          let bestScore = Infinity;
+          let bestAssign = [];
+
+          const solve = (slotIdx, curAssign, curScore) => {
+            if (curScore >= bestScore) return;
+            if (slotIdx === neededSlots.length) {
+              if (curAssign.length > bestAssign.length || (curAssign.length === bestAssign.length && curScore < bestScore)) {
+                bestScore = curScore;
+                bestAssign = [...curAssign];
+              }
+              return;
+            }
+            const shift = neededSlots[slotIdx];
+            const sortedPeople = [...state.people].sort(
+              (a, b) => dialysisCandidateRank(a, dk, shift) - dialysisCandidateRank(b, dk, shift)
+            );
+            let tried = 0;
+            for (const p of sortedPeople) {
+              const prevSameDay = curAssign.filter(a => a.person.id === p.id);
+              if (prevSameDay.some(a => a.shift.id === shift.id)) continue;
+              const extraToday = prevSameDay.length;
+              const existingDialysisToday = getCellShifts(p.id + '/' + dk, sMap).filter(isDialysisShift).length;
+              const totalDialysisToday = existingDialysisToday + extraToday;
+              const q = getPersonQuota(p.id, qKey);
+              if (q.dialysis !== null && (dialysisCount.get(p.id) + extraToday) >= q.dialysis) continue;
+
+              const okClean = extraToday === 0 && canTakeShift(p, shift, d, dk, prevDk, nextDk, false);
+              const okCombo = !okClean && allowCombo && canTakeShift(p, shift, d, dk, prevDk, nextDk, true);
+              if (!okClean && !okCombo) continue;
+              tried++;
+              if (tried > 10) break;
+              const stackPenalty = totalDialysisToday >= 2 ? 100000 : extraToday * 10000;
+              const rankCost = dialysisCandidateRank(p, dk, shift) + stackPenalty;
+              const propCost = dialysisPropImbalance(p.id, shift) * 25;
+              curAssign.push({ person: p, shift });
+              solve(slotIdx + 1, curAssign, curScore + rankCost + propCost);
+              curAssign.pop();
+            }
+            // Allow skipping slot with heavy penalty if no valid person exists
+            if (tried === 0) {
+              solve(slotIdx + 1, curAssign, curScore + 1000000);
+            }
+          };
+
+          solve(0, [], 0);
+          unfulfilled += Math.max(0, neededSlots.length - bestAssign.length);
+          bestAssign.forEach(({ person, shift }) => {
+            const key = person.id + '/' + dk;
+            state.entries[key] = [...getCellShiftIds(key).filter(id => sMap.get(id)?.isWork), shift.id];
+            const sc = specificShiftCount.get(person.id);
+            sc[shift.id] = (sc[shift.id] || 0) + 1;
+            dialysisCount.set(person.id, dialysisCount.get(person.id) + 1);
+            assigned++;
+          });
+        } else {
+          // Greedy fallback for large custom daily slot counts
+          neededSlots.forEach(shift => {
+            let eligible = allowCombo && shift.id === 'night'
+              ? state.people.filter(p => canTakeShift(p, shift, d, dk, prevDk, nextDk, true))
+              : state.people.filter(p => canTakeShift(p, shift, d, dk, prevDk, nextDk, false));
+            if (eligible.length === 0 && allowCombo) {
+              eligible = state.people.filter(p => canTakeShift(p, shift, d, dk, prevDk, nextDk, true));
+            }
+            if (eligible.length === 0) {
+              unfulfilled++;
+              return;
+            }
+            eligible.sort((a, b) =>
+              (dialysisCandidateRank(a, dk, shift) + dialysisPropImbalance(a.id, shift) * 25) -
+              (dialysisCandidateRank(b, dk, shift) + dialysisPropImbalance(b.id, shift) * 25)
+            );
+            const chosen = eligible[0];
+            const key = chosen.id + '/' + dk;
+            state.entries[key] = [...getCellShiftIds(key).filter(id => sMap.get(id)?.isWork), shift.id];
+            const sc = specificShiftCount.get(chosen.id);
+            sc[shift.id] = (sc[shift.id] || 0) + 1;
+            dialysisCount.set(chosen.id, dialysisCount.get(chosen.id) + 1);
+            assigned++;
+          });
+        }
+      }
+    });
+
+    // Post-pass same-day swap refinement: balance each person's 早/午/晚 counts proportionally (e.g. 6 -> 2/2/2)
+    if (activeDialysisShifts.length > 1 && totalDialysisDailyWeight > 0) {
+      const personSpreadScore = personId => {
+        const sc = specificShiftCount.get(personId);
+        const totalD = activeDialysisShifts.reduce((acc, ds) => acc + (sc[ds.id] || 0), 0);
+        if (totalD === 0) return 0;
+        let err = 0;
+        let minC = Infinity;
+        let maxC = -Infinity;
+        activeDialysisShifts.forEach(ds => {
+          const w = Math.max(0, Number(headcounts[ds.id] ?? ds.minHeadcount ?? 0));
+          const prop = w / totalDialysisDailyWeight;
+          const cnt = sc[ds.id] || 0;
+          if (cnt < minC) minC = cnt;
+          if (cnt > maxC) maxC = cnt;
+          err += Math.pow(cnt - totalD * prop, 2) / prop;
+        });
+        return err + Math.pow(maxC - minC, 2) * 4;
+      };
+
+      const canSwapToShift = (personId, newShift, dk, prevDk, nextDk) => {
+        if (hasClinicConflict(personId, parseDateKey(dk), newShift.id)) return false;
+        if (unavailBlocksShift(state.unavailable[personId + '/' + dk], newShift)) return false;
+        const todaySupport = getCellShifts(personId + '/' + dk, sMap).filter(isSupportShift);
+        if (todaySupport.some(ss => supportBlocksDialysis(ss, newShift))) return false;
+        if (!rules.enforceRest) return true;
+        const prevWork = getCellShifts(personId + '/' + prevDk, sMap).filter(s => s.isWork);
+        if (prevWork.some(ps => restGapHours(ps, newShift) < rules.minRestHours)) return false;
+        const nextWork = getCellShifts(personId + '/' + nextDk, sMap).filter(s => s.isWork);
+        if (nextWork.some(ns => restGapHours(newShift, ns) < rules.minRestHours)) return false;
+        return true;
+      };
+
+      for (let pass = 0; pass < 40; pass++) {
+        let improved = false;
+        for (const d of periodDates) {
+          if (d.getDay() === 0) continue;
+          const dk = dateKey(d);
+          const prevDk = dateKey(addDays(d, -1));
+          const nextDk = dateKey(addDays(d, 1));
+
+          const dayAssigns = [];
+          state.people.forEach(p => {
+            const key = p.id + '/' + dk;
+            if (lockedDialysis.has(key)) return;
+            const dShifts = getCellShifts(key, sMap).filter(isDialysisShift);
+            if (dShifts.length === 1) dayAssigns.push({ person: p, shift: dShifts[0], key });
+          });
+
+          for (let i = 0; i < dayAssigns.length; i++) {
+            for (let j = i + 1; j < dayAssigns.length; j++) {
+              const a = dayAssigns[i];
+              const b = dayAssigns[j];
+              if (a.shift.id === b.shift.id) continue;
+              if (isOncallOnDate(a.person.id, dk) && a.shift.id === 'night' && !isOncallOnDate(b.person.id, dk) && (specificShiftCount.get(a.person.id)?.night || 0) <= fairNightCap(a.person.id)) continue;
+              if (isOncallOnDate(b.person.id, dk) && b.shift.id === 'night' && !isOncallOnDate(a.person.id, dk) && (specificShiftCount.get(b.person.id)?.night || 0) <= fairNightCap(b.person.id)) continue;
+              if (!canSwapToShift(a.person.id, b.shift, dk, prevDk, nextDk)) continue;
+              if (!canSwapToShift(b.person.id, a.shift, dk, prevDk, nextDk)) continue;
+
+              const scA = specificShiftCount.get(a.person.id);
+              const scB = specificShiftCount.get(b.person.id);
+              const before = personSpreadScore(a.person.id) + personSpreadScore(b.person.id);
+
+              scA[a.shift.id]--; scA[b.shift.id] = (scA[b.shift.id] || 0) + 1;
+              scB[b.shift.id]--; scB[a.shift.id] = (scB[a.shift.id] || 0) + 1;
+              const after = personSpreadScore(a.person.id) + personSpreadScore(b.person.id);
+
+              if (after < before - 1e-6) {
+                state.entries[a.key] = getCellShiftIds(a.key).map(id => (id === a.shift.id ? b.shift.id : id));
+                state.entries[b.key] = getCellShiftIds(b.key).map(id => (id === b.shift.id ? a.shift.id : id));
+                a.shift = b.shift;
+                b.shift = sMap.get(getCellShiftIds(b.key).find(id => isDialysisShift(sMap.get(id))));
+                improved = true;
+              } else {
+                scA[b.shift.id]--; scA[a.shift.id]++;
+                scB[a.shift.id]--; scB[b.shift.id]++;
+              }
+            }
+          }
+        }
+        if (!improved) break;
+      }
+
+      // Pass 1.5: Cross-day unstacking — eliminate same-day >=2 (especially 3) dialysis stacks by swapping same shift type across days
+      const canCrossDayTake = (personId, shiftObj, dObj, dkStr) => {
+        if (hasClinicConflict(personId, dObj, shiftObj.id)) return false;
+        if (unavailBlocksShift(state.unavailable[personId + '/' + dkStr], shiftObj)) return false;
+        const curWork = getCellShifts(personId + '/' + dkStr, sMap).filter(s => s.isWork);
+        if (curWork.some(s => s.id === shiftObj.id)) return false;
+        if (curWork.some(ss => supportBlocksDialysis(ss, shiftObj))) return false;
+        if (!allowCombo && curWork.length > 0) return false;
+        return true;
+      };
+      for (let uPass = 0; uPass < 50; uPass++) {
+        let unstacked = false;
+        for (const dA of periodDates) {
+          if (dA.getDay() === 0) continue;
+          const dkA = dateKey(dA);
+          for (const pA of state.people) {
+            const keyA = pA.id + '/' + dkA;
+            if (lockedDialysis.has(keyA)) continue;
+            const dShiftsA = getCellShifts(keyA, sMap).filter(isDialysisShift);
+            if (dShiftsA.length < 2) continue;
+
+            // Prefer keeping night shift on an on-call day; try moving morning/afternoon first
+            const candidatesA = [...dShiftsA].sort((x, y) => {
+              const keepX = isOncallOnDate(pA.id, dkA) && x.id === 'night' ? 1 : 0;
+              const keepY = isOncallOnDate(pA.id, dkA) && y.id === 'night' ? 1 : 0;
+              return keepX - keepY;
+            });
+
+            for (const sA of candidatesA) {
+              let swapped = false;
+              for (const dB of periodDates) {
+                if (dB.getDay() === 0) continue;
+                const dkB = dateKey(dB);
+                if (dkB === dkA) continue;
+                if (getCellShifts(pA.id + '/' + dkB, sMap).some(isDialysisShift)) continue;
+                if (!canCrossDayTake(pA.id, sA, dB, dkB)) continue;
+
+                for (const pB of state.people) {
+                  if (pB.id === pA.id) continue;
+                  const keyB = pB.id + '/' + dkB;
+                  if (lockedDialysis.has(keyB)) continue;
+                  const dShiftsB = getCellShifts(keyB, sMap).filter(isDialysisShift);
+                  if (dShiftsB.length !== 1 || dShiftsB[0].id !== sA.id) continue;
+                  if (getCellShifts(pB.id + '/' + dkA, sMap).some(isDialysisShift)) continue;
+                  if (isOncallOnDate(pB.id, dkB) && sA.id === 'night') continue;
+                  if (!canCrossDayTake(pB.id, sA, dA, dkA)) continue;
+
+                  // Avoid creating a new oncall/support combo if a clean person exists; still allow if needed when dShiftsA.length >= 3
+                  const pBWorkA = getCellShifts(pB.id + '/' + dkA, sMap).filter(s => s.isWork).length;
+                  const pAWorkB = getCellShifts(pA.id + '/' + dkB, sMap).filter(s => s.isWork).length;
+                  if (dShiftsA.length === 2 && (pBWorkA > 0 || pAWorkB > 0)) continue;
+
+                  state.entries[keyA] = getCellShiftIds(keyA).filter(id => id !== sA.id);
+                  if (state.entries[keyA].length === 0) delete state.entries[keyA];
+                  state.entries[pB.id + '/' + dkA] = [...getCellShiftIds(pB.id + '/' + dkA).filter(id => sMap.get(id)?.isWork), sA.id];
+
+                  state.entries[keyB] = getCellShiftIds(keyB).filter(id => id !== sA.id);
+                  if (state.entries[keyB].length === 0) delete state.entries[keyB];
+                  state.entries[pA.id + '/' + dkB] = [...getCellShiftIds(pA.id + '/' + dkB).filter(id => sMap.get(id)?.isWork), sA.id];
+
+                  unstacked = true;
+                  swapped = true;
+                  break;
+                }
+                if (swapped) break;
+              }
+              if (swapped) break;
+            }
+          }
+        }
+        if (!unstacked) break;
+      }
+
+      // Pass 2: Move each person's 晚班 toward the earlier part of their own scheduled dialysis days (preserving exact 早/午/晚 counts)
+      const nightShift = activeDialysisShifts.find(s => s.id === 'night') || activeDialysisShifts[activeDialysisShifts.length - 1];
+      if (nightShift) {
+        const personDialysisDays = new Map();
+        state.people.forEach(p => {
+          const list = [];
+          periodDates.forEach(d => {
+            if (d.getDay() === 0) return;
+            const dk = dateKey(d);
+            if (getCellShifts(p.id + '/' + dk, sMap).some(isDialysisShift)) list.push(dk);
+          });
+          personDialysisDays.set(p.id, list);
+        });
+
+        const relPos = (personId, dk) => {
+          const list = personDialysisDays.get(personId) || [];
+          const idx = list.indexOf(dk);
+          if (idx < 0 || list.length <= 1) return 0;
+          return idx / (list.length - 1);
+        };
+
+        const nonSundayKeys = periodDates.filter(d => d.getDay() !== 0).map(dateKey);
+        for (let pass = 0; pass < 25; pass++) {
+          let moved = false;
+          for (let dIdx1 = 0; dIdx1 < nonSundayKeys.length; dIdx1++) {
+            const dk1 = nonSundayKeys[dIdx1];
+            for (let dIdx2 = dIdx1 + 1; dIdx2 < nonSundayKeys.length; dIdx2++) {
+              const dk2 = nonSundayKeys[dIdx2];
+              const night1Holder = state.people.find(p => !lockedDialysis.has(p.id + '/' + dk1) && getCellShiftIds(p.id + '/' + dk1).includes(nightShift.id));
+              const night2Holder = state.people.find(p => !lockedDialysis.has(p.id + '/' + dk2) && getCellShiftIds(p.id + '/' + dk2).includes(nightShift.id));
+              if (!night1Holder || !night2Holder || night1Holder.id === night2Holder.id) continue;
+
+              // Check if night2Holder has a non-night dialysis shift (早/午) on dk1, and night1Holder has the SAME shift on dk2
+              const k1B = night2Holder.id + '/' + dk1;
+              const k2A = night1Holder.id + '/' + dk2;
+              if (lockedDialysis.has(k1B) || lockedDialysis.has(k2A)) continue;
+
+              const d1B = getCellShifts(k1B, sMap).filter(isDialysisShift);
+              const d2A = getCellShifts(k2A, sMap).filter(isDialysisShift);
+              if (d1B.length !== 1 || d2A.length !== 1) continue;
+              if (d1B[0].id === nightShift.id || d1B[0].id !== d2A[0].id) continue;
+
+              // Only swap if it reduces convex lateness of 晚班 within their own dialysis schedules
+              const latenessBefore = Math.pow(relPos(night1Holder.id, dk1), 2) + Math.pow(relPos(night2Holder.id, dk2), 2);
+              const latenessAfter = Math.pow(relPos(night1Holder.id, dk2), 2) + Math.pow(relPos(night2Holder.id, dk1), 2);
+              if (latenessAfter >= latenessBefore - 1e-6) continue;
+
+              // Also validate rest gap if rules.enforceRest were ever enabled
+              const k1A = night1Holder.id + '/' + dk1;
+              const k2B = night2Holder.id + '/' + dk2;
+              const otherShift = d1B[0];
+              const d1 = parseDateKey(dk1);
+              const d2 = parseDateKey(dk2);
+              if (!canSwapToShift(night1Holder.id, otherShift, dk1, dateKey(addDays(d1, -1)), dateKey(addDays(d1, 1)))) continue;
+              if (!canSwapToShift(night1Holder.id, nightShift, dk2, dateKey(addDays(d2, -1)), dateKey(addDays(d2, 1)))) continue;
+              if (!canSwapToShift(night2Holder.id, nightShift, dk1, dateKey(addDays(d1, -1)), dateKey(addDays(d1, 1)))) continue;
+              if (!canSwapToShift(night2Holder.id, otherShift, dk2, dateKey(addDays(d2, -1)), dateKey(addDays(d2, 1)))) continue;
+
+              // Perform 2x2 swap: preserves exact 早/午/晚 counts for both people and daily coverage
+              state.entries[k1A] = getCellShiftIds(k1A).map(id => (id === nightShift.id ? otherShift.id : id));
+              state.entries[k1B] = getCellShiftIds(k1B).map(id => (id === otherShift.id ? nightShift.id : id));
+              state.entries[k2A] = getCellShiftIds(k2A).map(id => (id === otherShift.id ? nightShift.id : id));
+              state.entries[k2B] = getCellShiftIds(k2B).map(id => (id === nightShift.id ? otherShift.id : id));
+              moved = true;
+            }
+          }
+          if (!moved) break;
+        }
+      }
+    }
+
+    return { assigned, unfulfilled };
+  }
+
+  // --- Demand & Quota Summary Helper ---
+  function computePeriodDemand(periodDates) {
+    const nonSundayDays = periodDates.filter(d => d.getDay() !== 0).length;
+    const allDays = periodDates.length;
+    const dialysisDaily = state.shifts.filter(isDialysisShift).reduce((s, x) => s + (x.minHeadcount || 0), 0);
+    const oncallDaily = state.shifts.filter(isOncallShift).reduce((s, x) => s + (x.minHeadcount || 0), 0);
+    return {
+      dialysisDemand: dialysisDaily * nonSundayDays,
+      oncallDemand: oncallDaily * allDays,
+      nonSundayDays
+    };
+  }
+
+  function updateQuotaSummaryBar(periodDates) {
+    const qKey = currentQuotaKey();
+    const { dialysisDemand, oncallDemand, nonSundayDays } = computePeriodDemand(periodDates);
+    let sumD = 0;
+    let sumO = 0;
+    let hasUnlimD = false;
+    let hasUnlimO = false;
+
+    state.people.forEach(p => {
+      const q = getPersonQuota(p.id, qKey);
+      if (q.dialysis === null) hasUnlimD = true;
+      else sumD += q.dialysis;
+      if (q.oncall === null) hasUnlimO = true;
+      else sumO += q.oncall;
+    });
+
+    const dLabel = `洗腎班目標合計：<strong>${sumD}</strong>${hasUnlimD ? '+' : ''} / 總需求 <strong>${dialysisDemand}</strong> 班（週日停開，共 ${nonSundayDays} 開診日）`;
+    const oLabel = `腎科值班目標合計：<strong>${sumO}</strong>${hasUnlimO ? '+' : ''} / 總需求 <strong>${oncallDemand}</strong> 班`;
+    byId('quota-summary-bar').innerHTML = `<span>${dLabel}</span><span>${oLabel}</span>`;
+  }
+
+  // --- Cell Multi-Shift Picker Popover ---
+  function openCellPopover(key, person, dateObj, anchorEl) {
+    activeCellKey = key;
+    renderCellPopover();
+
+    const pop = byId('cell-popover');
+    pop.hidden = false;
+    const rect = anchorEl.getBoundingClientRect();
+    const popW = pop.offsetWidth || 310;
+    const popH = pop.offsetHeight || 260;
+    let left = rect.left;
+    let top = rect.bottom + 6;
+    if (left + popW > window.innerWidth - 10) left = Math.max(10, window.innerWidth - popW - 10);
+    if (top + popH > window.innerHeight - 10) top = Math.max(10, rect.top - popH - 6);
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+  }
+
+  function closeCellPopover() {
+    activeCellKey = null;
+    byId('cell-popover').hidden = true;
+  }
+
+  function renderCellPopover() {
+    if (!activeCellKey) return;
+    const slashIdx = activeCellKey.lastIndexOf('/');
+    const personId = activeCellKey.slice(0, slashIdx);
+    const dk = activeCellKey.slice(slashIdx + 1);
+    const person = state.people.find(p => p.id === personId);
+    if (!person) { closeCellPopover(); return; }
+
+    const dateObj = parseDateKey(dk);
+    const dow = dateObj.getDay();
+    const isSunday = dow === 0;
+    byId('pop-title').textContent = `${person.name} · ${dk} (週${WEEKDAYS[dow]})`;
+
+    const sMap = shiftMap();
+    const curIds = new Set(getCellShiftIds(activeCellKey));
+    const curShifts = getCellShifts(activeCellKey, sMap);
+
+    const body = byId('pop-body');
+    body.replaceChildren();
+
+    const groups = [
+      { title: isSunday ? '洗腎班（週日停開）' : '洗腎班（早／午／晚）', items: state.shifts.filter(isDialysisShift) },
+      { title: '腎臟科 24h 值班', items: state.shifts.filter(isOncallShift) },
+      { title: '支援班（玉里／關山可兼洗腎晚班）', items: state.shifts.filter(isSupportShift) }
+    ];
+
+    groups.forEach(g => {
+      if (g.items.length === 0) return;
+      const box = document.createElement('div');
+      const lbl = document.createElement('div');
+      lbl.className = 'pop-group-label';
+      lbl.textContent = g.title;
+      box.append(lbl);
+
+      const btns = document.createElement('div');
+      btns.className = 'pop-btns';
+      g.items.forEach(s => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'pop-shift-btn' + (curIds.has(s.id) ? ' active' : '');
+        b.style.background = curIds.has(s.id) ? s.color : '#f7f9fc';
+        b.style.color = curIds.has(s.id) ? s.textColor : 'var(--text)';
+        b.textContent = curIds.has(s.id) ? `✓ ${s.name}` : (hasClinicConflict(personId, dateObj, s.id) ? `${s.name}(門診)` : s.name);
+        b.onclick = () => toggleCellShift(activeCellKey, s);
+        btns.append(b);
+      });
+      box.append(btns);
+      body.append(box);
+    });
+
+    // Warning preview inside popover
+    const workList = curShifts.filter(s => s.isWork);
+    const supportWorkList = workList.filter(isSupportShift);
+    const dialysisWorkList = workList.filter(isDialysisShift);
+    const hasSupport = supportWorkList.length > 0;
+    const hasDialysis = dialysisWorkList.length > 0;
+    const hasOncall = workList.some(isOncallShift);
+    if (hasOncall && hasSupport) {
+      const w = document.createElement('div');
+      w.className = 'pop-warn';
+      w.textContent = '⛔ 警示：腎科值班與支援班（玉里／關山／診所）不可同日兼排。';
+      body.append(w);
+    }
+    if (dialysisWorkList.some(ds => supportWorkList.some(ss => supportBlocksDialysis(ss, ds)))) {
+      const w = document.createElement('div');
+      w.className = 'pop-warn';
+      w.textContent = '⛔ 玉里／關山不可兼排洗腎早／午班（可兼晚班）；診所支援班不可兼排洗腎班。';
+      body.append(w);
+    }
+    if (hasConflictingSupport(supportWorkList)) {
+      const w = document.createElement('div');
+      w.className = 'pop-warn';
+      w.textContent = '⛔ 玉里、關山與診所支援班不可同日同時出現（診所早／中班可同時排）。';
+      body.append(w);
+    }
+    if (isSunday && hasDialysis) {
+      const w = document.createElement('div');
+      w.className = 'pop-warn';
+      w.textContent = '⛔ 提醒：週日沒有洗腎班。';
+      body.append(w);
+    }
+    if (isSunday && hasSupport) {
+      const w = document.createElement('div');
+      w.className = 'pop-warn';
+      w.textContent = '⛔ 提醒：週日沒有支援班（玉里／關山／診所）。';
+      body.append(w);
+    }
+    const dupShifts = workList.filter(s => state.people.some(p => p.id !== personId && getCellShiftIds(p.id + '/' + dk).includes(s.id)));
+    if (dupShifts.length > 0) {
+      const w = document.createElement('div');
+      w.className = 'pop-warn';
+      w.textContent = `⛔ 提醒：${dupShifts.map(s => s.name).join('、')} 已有其他人排班（每個班只能 1 人）。`;
+      body.append(w);
+    }
+    const clinicHitShifts = dialysisWorkList.filter(s => hasClinicConflict(personId, dateObj, s.id));
+    if (clinicHitShifts.length > 0) {
+      const w = document.createElement('div');
+      w.className = 'pop-warn';
+      w.textContent = `⛔ 門診衝突：此時段為 ${person.name} 的門診時間，不可排洗腎${clinicHitShifts.map(s => s.name).join('、')}。`;
+      body.append(w);
+    }
+
+    // Footer actions inside popover: 休假 & 清空
+    const foot = document.createElement('div');
+    foot.style.display = 'flex';
+    foot.style.gap = '8px';
+    foot.style.justifyContent = 'space-between';
+    foot.style.paddingTop = '4px';
+    foot.style.borderTop = '1px solid var(--border)';
+
+    const offShift = state.shifts.find(s => !s.isWork);
+    if (offShift) {
+      const offBtn = document.createElement('button');
+      offBtn.type = 'button';
+      offBtn.className = 'pop-shift-btn' + (curIds.has(offShift.id) ? ' active' : '');
+      offBtn.style.background = offShift.color;
+      offBtn.style.color = offShift.textColor;
+      offBtn.textContent = curIds.has(offShift.id) ? `✓ ${offShift.name}` : offShift.name;
+      offBtn.onclick = () => {
+        if (curIds.has(offShift.id)) delete state.entries[activeCellKey];
+        else state.entries[activeCellKey] = [offShift.id];
+        saveState('已更新班表');
+        render();
+        renderCellPopover();
+      };
+      foot.append(offBtn);
+    }
+
+    const clearBtn = document.createElement('button');
+    clearBtn.type = 'button';
+    clearBtn.className = 'subtle';
+    clearBtn.style.minHeight = '32px';
+    clearBtn.style.padding = '4px 10px';
+    clearBtn.style.fontSize = '12px';
+    clearBtn.textContent = '清空該格';
+    clearBtn.onclick = () => {
+      delete state.entries[activeCellKey];
+      saveState('已清空該格班表');
+      render();
+      renderCellPopover();
+    };
+    foot.append(clearBtn);
+    body.append(foot);
+  }
+
+  function toggleCellShift(key, shift) {
+    const sMap = shiftMap();
+    const curIds = getCellShiftIds(key).filter(id => sMap.get(id)?.isWork);
+    const idx = curIds.indexOf(shift.id);
+    if (idx >= 0) curIds.splice(idx, 1);
+    else curIds.push(shift.id);
+
+    if (curIds.length > 0) state.entries[key] = curIds;
+    else delete state.entries[key];
+
+    saveState('已更新班表');
+    render();
+    renderCellPopover();
+  }
+
+  // --- Rendering ---
+  function renderLegend() {
+    const legend = byId('legend');
+    legend.replaceChildren();
+    const label = document.createElement('span');
+    label.style.color = 'var(--muted)';
+    label.style.fontWeight = '600';
+    label.textContent = '班別圖例：';
+    legend.append(label);
+
+    state.shifts.forEach(s => {
+      const pill = document.createElement('span');
+      pill.className = 'shift-pill';
+      pill.style.background = s.color;
+      pill.style.color = s.textColor;
+      pill.textContent = s.name;
+      legend.append(pill);
+    });
+  }
+
+  function render() {
+    const periodDates = getPeriodDates();
+    ensureYuliForDates(periodDates);
+    const visibleDates = periodDates;
+    const sMap = shiftMap();
+    const qKey = currentQuotaKey();
+    const todayKey = dateKey(new Date());
+    const { cellConflicts, items: conflictItems } = evaluateConflicts(periodDates);
+
+    const periodText = viewMode === 'week'
+      ? `${dateKey(periodDates[0])} 至 ${dateKey(periodDates[6])}`
+      : `${anchorDate.getFullYear()} 年 ${anchorDate.getMonth() + 1} 月`;
+    byId('period').textContent = periodText;
+    byId('stats-period-label').textContent = `${anchorDate.getFullYear()} 年 ${anchorDate.getMonth() + 1} 月`;
+    byId('print-title').textContent = `洗腎與腎臟科排班表（${periodText}）`;
+    byId('print-subtitle').textContent = `匯出時間：${new Date().toLocaleString('zh-Hant', { hour12: false })} ｜ 人員數：${state.people.length}`;
+
+    byId('view-week').setAttribute('aria-pressed', String(viewMode === 'week'));
+    byId('view-month').setAttribute('aria-pressed', String(viewMode === 'month'));
+    byId('prev').textContent = viewMode === 'week' ? '◀ 上一週' : '◀ 上個月';
+    byId('today').textContent = viewMode === 'week' ? '本週' : '本月';
+    byId('next').textContent = viewMode === 'week' ? '下一週 ▶' : '下個月 ▶';
+
+    const rosterTable = byId('roster-table');
+    rosterTable.className = 'roster ' + (viewMode === 'week' ? 'week-mode' : 'month-mode');
+
+    renderLegend();
+
+    const hasPeople = state.people.length > 0;
+    byId('empty').hidden = hasPeople;
+    byId('grid-wrap').hidden = !hasPeople;
+    byId('insights-grid').hidden = !hasPeople;
+    byId('daily-summary-card').hidden = !hasPeople;
+
+    const periodKeySet = new Set(periodDates.map(dateKey));
+    const unavailCount = Object.entries(state.unavailable).filter(([k, val]) => {
+      const idx = k.lastIndexOf('/');
+      return idx > 0 && periodKeySet.has(k.slice(idx + 1)) && getUnavailFlags(val).length > 0;
+    }).length;
+    byId('btn-unavail').textContent = unavailCount > 0 ? `📅 預約不可排班 (${unavailCount})` : '📅 預約不可排班';
+
+    const badge = byId('conflict-badge');
+    if (conflictItems.length === 0) {
+      badge.className = 'badge ok';
+      badge.textContent = '✓ 無排班衝突';
+    } else {
+      badge.className = 'badge warn';
+      badge.textContent = `⚠ ${conflictItems.length} 項提醒／衝突`;
+    }
+
+    byId('rules-summary').textContent =
+      '週六日值班同人、玉里／關山可兼洗腎晚班（不可早／午）';
+
+    const cBody = byId('conflicts-body');
+    if (conflictItems.length === 0) {
+      const ok = document.createElement('div');
+      ok.className = 'ok-box';
+      ok.textContent = '目前區間內所有排班皆符合週日停開洗腎、週六日值班同人、支援互斥與預約不值班規範。';
+      cBody.replaceChildren(ok);
+    } else {
+      const ul = document.createElement('ul');
+      ul.className = 'conflict-list';
+      conflictItems.forEach(item => {
+        const li = document.createElement('li');
+        li.className = 'conflict-item';
+        li.textContent = (item.type === 'combo' ? '🔴 ' : '⛔ ') + item.message;
+        ul.append(li);
+      });
+      cBody.replaceChildren(ul);
+    }
+
+    if (!hasPeople) {
+      byId('head').replaceChildren();
+      byId('body').replaceChildren();
+      byId('foot').replaceChildren();
+      byId('stats-head').replaceChildren();
+      byId('stats-body').replaceChildren();
+      byId('daily-summary-head').replaceChildren();
+      byId('daily-summary-body').replaceChildren();
+      return;
+    }
+
+    // Table Header (with 單週/雙週 group banner in Month View)
+    const headRows = [];
+    if (viewMode === 'month') {
+      const bannerRow = document.createElement('tr');
+      bannerRow.className = 'week-banner-row';
+      const thP = document.createElement('th');
+      thP.scope = 'col';
+      thP.rowSpan = 2;
+      thP.className = 'sticky-col';
+      thP.textContent = '人員';
+      bannerRow.append(thP);
+
+      // Group visibleDates by weekOfMonth
+      const groups = [];
+      visibleDates.forEach(d => {
+        const wk = weekOfMonth(d);
+        if (groups.length === 0 || groups[groups.length - 1].wk !== wk) {
+          groups.push({ wk, odd: wk % 2 === 1, count: 1 });
+        } else {
+          groups[groups.length - 1].count++;
+        }
+      });
+      groups.forEach(g => {
+        const thG = document.createElement('th');
+        thG.scope = 'colgroup';
+        thG.colSpan = g.count;
+        thG.className = g.odd ? 'week-odd' : 'week-even';
+        thG.textContent = `第 ${g.wk} 組（${g.odd ? '單' : '雙'}）`;
+        bannerRow.append(thG);
+      });
+
+      const thS = document.createElement('th');
+      thS.scope = 'col';
+      thS.rowSpan = 2;
+      thS.className = 'summary-col';
+      thS.textContent = '月小計';
+      bannerRow.append(thS);
+      headRows.push(bannerRow);
+    }
+
+    const headRow = document.createElement('tr');
+    headRow.className = 'day-head-row';
+    if (viewMode !== 'month') {
+      const thPerson = document.createElement('th');
+      thPerson.scope = 'col';
+      thPerson.className = 'sticky-col';
+      thPerson.textContent = '人員';
+      headRow.append(thPerson);
+    }
+
+    visibleDates.forEach(d => {
+      const dk = dateKey(d);
+      const th = document.createElement('th');
+      th.scope = 'col';
+      const dow = d.getDay();
+      if (dow === 0) th.classList.add('sunday-col');
+      else if (dow === 6) th.classList.add('weekend');
+      else if (viewMode === 'month') th.classList.add(isOddWeek(d) ? 'week-odd' : 'week-even');
+      if (dk === todayKey) th.classList.add('today-col');
+      th.textContent = viewMode === 'week' ? '週' + WEEKDAYS[dow] : String(d.getDate());
+      const sm = document.createElement('small');
+      sm.textContent = viewMode === 'week'
+        ? `${d.getMonth() + 1}/${d.getDate()}${dow === 0 ? ' (休洗腎)' : ''}`
+        : (dow === 0 ? '日*' : `週${WEEKDAYS[dow]}`);
+      th.append(sm);
+      headRow.append(th);
+    });
+
+    if (viewMode !== 'month') {
+      const thSum = document.createElement('th');
+      thSum.scope = 'col';
+      thSum.className = 'summary-col';
+      thSum.textContent = '週小計';
+      headRow.append(thSum);
+    }
+    headRows.push(headRow);
+    byId('head').replaceChildren(...headRows);
+
+    // Table Body & Collect Stats
+    const statsRows = [];
+    const bodyRows = state.people.map(person => {
+      const tr = document.createElement('tr');
+      const th = document.createElement('th');
+      th.scope = 'row';
+      th.className = 'sticky-col';
+
+      let totalHours = 0;
+      let dialysisCnt = 0;
+      let oncallCnt = 0;
+      let supportCnt = 0;
+      let offDays = 0;
+      const shiftCounts = Object.fromEntries(state.shifts.map(s => [s.id, 0]));
+
+      periodDates.forEach(d => {
+        const dayShifts = getCellShifts(person.id + '/' + dateKey(d), sMap);
+        dayShifts.forEach(s => {
+          shiftCounts[s.id] = (shiftCounts[s.id] || 0) + 1;
+          if (s.isWork) {
+            totalHours += s.hours;
+            if (isOncallShift(s)) oncallCnt++;
+            else if (isSupportShift(s)) supportCnt++;
+            else dialysisCnt++;
+          } else {
+            offDays++;
+          }
+        });
+      });
+      totalHours = Math.round(totalHours * 10) / 10;
+      const quota = getPersonQuota(person.id, qKey);
+
+      const headDiv = document.createElement('div');
+      headDiv.className = 'person-head';
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'person-name';
+      nameSpan.textContent = person.name;
+      const actions = document.createElement('span');
+      actions.className = 'person-actions no-print';
+
+      const unavailBtn = document.createElement('button');
+      unavailBtn.type = 'button';
+      unavailBtn.className = 'icon-btn';
+      unavailBtn.title = '設定預約不值班';
+      unavailBtn.setAttribute('aria-label', `設定 ${person.name} 預約不值班`);
+      unavailBtn.textContent = '📅';
+      unavailBtn.onclick = () => openUnavailModal(person.id);
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'icon-btn';
+      editBtn.title = '編輯人員';
+      editBtn.setAttribute('aria-label', `編輯 ${person.name}`);
+      editBtn.textContent = '✎';
+      editBtn.onclick = () => openPersonModal(person.id);
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'danger-text';
+      delBtn.title = '刪除人員';
+      delBtn.setAttribute('aria-label', `刪除 ${person.name}`);
+      delBtn.textContent = '✕';
+      delBtn.onclick = () => deletePerson(person.id);
+
+      actions.append(unavailBtn, editBtn, delBtn);
+      headDiv.append(nameSpan, actions);
+
+      const metaDiv = document.createElement('div');
+      metaDiv.className = 'person-meta';
+      const hrsSpan = document.createElement('span');
+      const dStr = quota.dialysis !== null ? `洗${dialysisCnt}/${quota.dialysis}` : `洗${dialysisCnt}`;
+      const oStr = quota.oncall !== null ? `值${oncallCnt}/${quota.oncall}` : `值${oncallCnt}`;
+      hrsSpan.textContent = supportCnt > 0 ? `${dStr} · ${oStr} · 支${supportCnt}` : `${dStr} · ${oStr}`;
+      metaDiv.append(hrsSpan);
+
+      th.append(headDiv, metaDiv);
+      tr.append(th);
+
+      visibleDates.forEach(d => {
+        const dk = dateKey(d);
+        const key = person.id + '/' + dk;
+        const td = tr.insertCell();
+        if (d.getDay() === 0) td.classList.add('sunday-cell');
+
+        const conflicts = cellConflicts.get(key);
+        if (conflicts && conflicts.length > 0) {
+          td.classList.add('has-conflict');
+          td.title = conflicts.join('\n');
+        }
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'cell-btn';
+        btn.setAttribute('aria-label', `${person.name} ${dk} 班別設定`);
+
+        const dayShifts = getCellShifts(key, sMap);
+        const chips = document.createElement('div');
+        chips.className = 'cell-chips';
+        if (dayShifts.length === 0) {
+          const emp = document.createElement('span');
+          emp.className = 'cell-empty';
+          emp.textContent = viewMode === 'week' ? '＋' : '—';
+          chips.append(emp);
+        } else {
+          dayShifts.forEach(s => {
+            const chip = document.createElement('span');
+            chip.className = 'chip';
+            chip.style.background = s.color;
+            chip.style.color = s.textColor;
+            chip.textContent = viewMode === 'week' ? s.name : s.short;
+            chips.append(chip);
+          });
+        }
+        btn.append(chips);
+
+        const unavail = state.unavailable[key];
+        const uSummary = formatUnavailSummary(unavail);
+        if (uSummary) {
+          const uTag = document.createElement('span');
+          uTag.className = 'unavail-tag ' + uSummary.cls;
+          uTag.textContent = uSummary.short;
+          if (unavail.note) uTag.title = unavail.note;
+          btn.append(uTag);
+        }
+        if (conflicts && conflicts.length > 0) {
+          const dot = document.createElement('span');
+          dot.className = 'conflict-dot';
+          dot.textContent = '⚠ 提醒';
+          btn.append(dot);
+        }
+
+        btn.addEventListener('click', ev => {
+          ev.stopPropagation();
+          openCellPopover(key, person, d, btn);
+        });
+        td.append(btn);
+      });
+
+      const sumTd = tr.insertCell();
+      sumTd.className = 'summary-col';
+      sumTd.innerHTML = `<strong>洗${dialysisCnt} / 值${oncallCnt}${supportCnt ? ` / 支${supportCnt}` : ''}</strong><br><small style="color:var(--muted)">休${offDays}</small>`;
+
+      statsRows.push({ person, dialysisCnt, oncallCnt, shiftCounts, quota });
+      return tr;
+    });
+
+    byId('body').replaceChildren(...bodyRows);
+
+    // Footer: Daily shift coverage
+    const footRow = document.createElement('tr');
+    const footLabel = document.createElement('td');
+    footLabel.className = 'sticky-col';
+    footLabel.textContent = '每日人力';
+    footRow.append(footLabel);
+
+    const workShifts = state.shifts.filter(s => s.isWork);
+    visibleDates.forEach(d => {
+      const dk = dateKey(d);
+      const isSunday = d.getDay() === 0;
+      const td = document.createElement('td');
+      if (isSunday) td.classList.add('sunday-cell');
+
+      workShifts.forEach(s => {
+        if (isSunday && isDialysisShift(s)) return; // No dialysis on Sunday
+        const count = state.people.filter(p => getCellShiftIds(p.id + '/' + dk).includes(s.id)).length;
+        if (s.minHeadcount === 0 && count === 0) return; // Hide optional 0/0 support lines unless scheduled
+        const line = document.createElement('span');
+        line.className = 'cov-line';
+        if (s.minHeadcount > 0 && count < s.minHeadcount) line.classList.add('cov-short');
+        line.textContent = viewMode === 'week' ? `${s.short} ${count}/${s.minHeadcount}` : `${s.short}${count}`;
+        td.append(line);
+      });
+      if (isSunday) {
+        const note = document.createElement('span');
+        note.className = 'cov-line';
+        note.style.color = '#9d4d6d';
+        note.textContent = viewMode === 'week' ? '無洗腎' : '停洗';
+        td.append(note);
+      }
+      footRow.append(td);
+    });
+    const footEnd = document.createElement('td');
+    footEnd.className = 'summary-col';
+    footEnd.textContent = '—';
+    footRow.append(footEnd);
+    byId('foot').replaceChildren(footRow);
+
+    // Stats & Inline Quota Table
+    updateQuotaSummaryBar(periodDates);
+
+    const sHeadRow = document.createElement('tr');
+    sHeadRow.innerHTML =
+      `<th>人員</th>` +
+      `<th class="center">洗腎目標</th>` +
+      `<th class="center">值班目標</th>` +
+      state.shifts.map(s => `<th class="num" title="${escapeHtml(s.name)}">${escapeHtml(s.short)}</th>`).join('');
+    byId('stats-head').replaceChildren(sHeadRow);
+
+    const sRows = statsRows.map(({ person, dialysisCnt, oncallCnt, shiftCounts, quota }) => {
+      const tr = document.createElement('tr');
+      const nameTd = document.createElement('td');
+      nameTd.innerHTML = `<strong>${escapeHtml(person.name)}</strong>`;
+      tr.append(nameTd);
+
+      const dTd = document.createElement('td');
+      dTd.className = 'center';
+      const dInput = document.createElement('input');
+      dInput.type = 'number';
+      dInput.min = '0';
+      dInput.max = '62';
+      dInput.className = 'quota-input';
+      dInput.placeholder = '不限';
+      dInput.value = quota.dialysis !== null ? quota.dialysis : '';
+      dInput.setAttribute('aria-label', `${person.name} 洗腎班目標`);
+
+      const dBadge = document.createElement('span');
+      dBadge.className = 'quota-status ' + (quota.dialysis === null ? '' : (dialysisCnt === quota.dialysis ? 'quota-ok' : 'quota-diff'));
+      dBadge.textContent = quota.dialysis !== null ? (dialysisCnt === quota.dialysis ? '✓' : `${dialysisCnt}/${quota.dialysis}`) : '';
+
+      dInput.addEventListener('input', () => {
+        setPersonQuota(person.id, 'dialysis', dInput.value, qKey);
+        const curQ = getPersonQuota(person.id, qKey);
+        dBadge.className = 'quota-status ' + (curQ.dialysis === null ? '' : (dialysisCnt === curQ.dialysis ? 'quota-ok' : 'quota-diff'));
+        dBadge.textContent = curQ.dialysis !== null ? (dialysisCnt === curQ.dialysis ? '✓' : `${dialysisCnt}/${curQ.dialysis}`) : '';
+        updateQuotaSummaryBar(periodDates);
+        saveState(`已更新 ${person.name} 洗腎班目標`);
+      });
+      dInput.addEventListener('change', () => render());
+      dTd.append(dInput, dBadge);
+      tr.append(dTd);
+
+      const oTd = document.createElement('td');
+      oTd.className = 'center';
+      const oInput = document.createElement('input');
+      oInput.type = 'number';
+      oInput.min = '0';
+      oInput.max = '31';
+      oInput.className = 'quota-input';
+      oInput.placeholder = '不限';
+      oInput.value = quota.oncall !== null ? quota.oncall : '';
+      oInput.setAttribute('aria-label', `${person.name} 腎科值班目標`);
+
+      const oBadge = document.createElement('span');
+      oBadge.className = 'quota-status ' + (quota.oncall === null ? '' : (oncallCnt === quota.oncall ? 'quota-ok' : 'quota-diff'));
+      oBadge.textContent = quota.oncall !== null ? (oncallCnt === quota.oncall ? '✓' : `${oncallCnt}/${quota.oncall}`) : '';
+
+      oInput.addEventListener('input', () => {
+        setPersonQuota(person.id, 'oncall', oInput.value, qKey);
+        const curQ = getPersonQuota(person.id, qKey);
+        oBadge.className = 'quota-status ' + (curQ.oncall === null ? '' : (oncallCnt === curQ.oncall ? 'quota-ok' : 'quota-diff'));
+        oBadge.textContent = curQ.oncall !== null ? (oncallCnt === curQ.oncall ? '✓' : `${oncallCnt}/${curQ.oncall}`) : '';
+        updateQuotaSummaryBar(periodDates);
+        saveState(`已更新 ${person.name} 值班目標`);
+      });
+      oInput.addEventListener('change', () => render());
+      oTd.append(oInput, oBadge);
+      tr.append(oTd);
+
+      state.shifts.forEach(s => {
+        const td = document.createElement('td');
+        td.className = 'num';
+        td.textContent = shiftCounts[s.id] || 0;
+        tr.append(td);
+      });
+
+      return tr;
+    });
+
+    byId('stats-body').replaceChildren(...sRows);
+    renderDailySummary(periodDates, periodText, todayKey);
+  }
+
+  function renderDailySummary(periodDates, periodText, todayKey) {
+    byId('daily-summary-period').textContent = periodText;
+    const workShifts = state.shifts.filter(s => s.isWork);
+
+    const headTr = document.createElement('tr');
+    const thDate = document.createElement('th');
+    thDate.scope = 'col';
+    thDate.className = 'date-col';
+    thDate.textContent = '日期';
+    headTr.append(thDate);
+
+    workShifts.forEach(s => {
+      const th = document.createElement('th');
+      th.scope = 'col';
+      th.textContent = s.name;
+      headTr.append(th);
+    });
+    byId('daily-summary-head').replaceChildren(headTr);
+
+    const bodyRows = periodDates.map(d => {
+      const dk = dateKey(d);
+      const dow = d.getDay();
+      const isSunday = dow === 0;
+      const tr = document.createElement('tr');
+      if (isSunday) tr.classList.add('sunday-row');
+      if (dk === todayKey) tr.classList.add('today-row');
+
+      const tdDate = document.createElement('td');
+      tdDate.className = 'date-col';
+      tdDate.textContent = `${d.getMonth() + 1}/${d.getDate()} (週${WEEKDAYS[dow]})`;
+      tr.append(tdDate);
+
+      workShifts.forEach(s => {
+        const td = document.createElement('td');
+        const assignedPeople = state.people.filter(p => getCellShiftIds(p.id + '/' + dk).includes(s.id));
+
+        if (isSunday && (isDialysisShift(s) || isSupportShift(s)) && assignedPeople.length === 0) {
+          const span = document.createElement('span');
+          span.className = 'summary-none';
+          span.textContent = '停開';
+          td.append(span);
+        } else if (assignedPeople.length > 0) {
+          const wrap = document.createElement('div');
+          wrap.className = 'summary-names';
+          assignedPeople.forEach(p => {
+            const pill = document.createElement('span');
+            pill.className = 'summary-name-pill';
+            pill.style.background = s.color;
+            pill.style.color = s.textColor;
+            pill.textContent = p.name;
+            wrap.append(pill);
+          });
+          td.append(wrap);
+        } else if ((s.minHeadcount || 0) > 0 && !(isSunday && (isDialysisShift(s) || isSupportShift(s)))) {
+          const span = document.createElement('span');
+          span.className = 'summary-missing';
+          span.textContent = '未排';
+          td.append(span);
+        } else {
+          const span = document.createElement('span');
+          span.className = 'summary-none';
+          span.textContent = '—';
+          td.append(span);
+        }
+        tr.append(td);
+      });
+
+      return tr;
+    });
+
+    byId('daily-summary-body').replaceChildren(...bodyRows);
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  // --- Popover Close Listeners ---
+  byId('pop-close').onclick = closeCellPopover;
+  document.addEventListener('click', ev => {
+    const pop = byId('cell-popover');
+    if (!pop.hidden && !pop.contains(ev.target)) {
+      closeCellPopover();
+    }
+  });
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && !byId('cell-popover').hidden) {
+      closeCellPopover();
+    }
+  });
+
+  // --- People Actions ---
+  byId('add-person').addEventListener('submit', e => {
+    e.preventDefault();
+    const nameInput = byId('person-name');
+    const tdInput = byId('person-target-dialysis');
+    const toInput = byId('person-target-oncall');
+    const name = nameInput.value.trim();
+    if (!name) {
+      byId('status').textContent = '請輸入人員姓名。';
+      nameInput.focus();
+      return;
+    }
+    if (state.people.some(p => p.name === name)) {
+      byId('status').textContent = `人員「${name}」已存在，若為同名請加上區分（例如：${name}A）。`;
+      nameInput.focus();
+      return;
+    }
+    const newPerson = {
+      id: uid('p'),
+      name
+    };
+    state.people.push(newPerson);
+    const qKey = currentQuotaKey();
+    setPersonQuota(newPerson.id, 'dialysis', tdInput.value, qKey);
+    setPersonQuota(newPerson.id, 'oncall', toInput.value, qKey);
+    nameInput.value = '';
+    tdInput.value = '';
+    toInput.value = '';
+    saveState(`已加入人員「${name}」`);
+    render();
+    nameInput.focus();
+  });
+
+  function openPersonModal(personId) {
+    const p = state.people.find(x => x.id === personId);
+    if (!p) return;
+    byId('edit-person-id').value = p.id;
+    byId('edit-person-name').value = p.name;
+    byId('person-dialog').showModal();
+  }
+
+  byId('person-edit-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const id = byId('edit-person-id').value;
+    const p = state.people.find(x => x.id === id);
+    if (!p) return;
+    const newName = byId('edit-person-name').value.trim();
+    if (!newName) return;
+    if (state.people.some(x => x.id !== id && x.name === newName)) {
+      alert('已有相同姓名的人員，請使用不同名稱。');
+      return;
+    }
+    p.name = newName;
+    byId('person-dialog').close();
+    saveState(`已更新「${p.name}」資料`);
+    render();
+  });
+
+  function deletePerson(personId) {
+    const p = state.people.find(x => x.id === personId);
+    if (!p) return;
+    if (!confirm(`確定要刪除人員「${p.name}」及其所有排班紀錄嗎？`)) return;
+    state.people = state.people.filter(x => x.id !== personId);
+    Object.keys(state.entries).forEach(k => {
+      if (k.startsWith(personId + '/')) delete state.entries[k];
+    });
+    Object.keys(state.unavailable).forEach(k => {
+      if (k.startsWith(personId + '/')) delete state.unavailable[k];
+    });
+    Object.values(state.quotas).forEach(map => {
+      if (map && typeof map === 'object') delete map[personId];
+    });
+    saveState(`已刪除人員「${p.name}」`);
+    render();
+  }
+
+  // --- Unavailable / Blackout Dates Modal ---
+  let activeUnavailPersonId = null;
+  let activeUnavailBrush = 'morning';
+
+  function openUnavailModal(personId) {
+    if (state.people.length === 0) {
+      byId('status').textContent = '請先加入至少一位人員。';
+      return;
+    }
+    activeUnavailPersonId = personId && state.people.some(p => p.id === personId)
+      ? personId
+      : (activeUnavailPersonId && state.people.some(p => p.id === activeUnavailPersonId)
+          ? activeUnavailPersonId
+          : state.people[0].id);
+
+    const periodDates = getPeriodDates();
+    const defStart = dateKey(periodDates[0]);
+    byId('unavail-start').value = defStart;
+    byId('unavail-end').value = defStart;
+
+    renderUnavailModal();
+    byId('unavail-dialog').showModal();
+  }
+
+  function renderUnavailModal() {
+    const year = anchorDate.getFullYear();
+    const month = anchorDate.getMonth();
+    const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}-`;
+    const activePerson = state.people.find(p => p.id === activeUnavailPersonId) || state.people[0];
+    if (!activePerson) return;
+    activeUnavailPersonId = activePerson.id;
+
+    const pills = byId('unavail-person-pills');
+    pills.replaceChildren(...state.people.map(p => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'person-pill' + (p.id === activePerson.id ? ' active' : '');
+      const cnt = Object.entries(state.unavailable).filter(([k, v]) => k.startsWith(p.id + '/' + monthPrefix) && getUnavailFlags(v).length > 0).length;
+      btn.textContent = cnt > 0 ? `${p.name} (${cnt})` : p.name;
+      btn.onclick = () => {
+        activeUnavailPersonId = p.id;
+        renderUnavailModal();
+      };
+      return btn;
+    }));
+
+    const brushBox = byId('unavail-brush-pills');
+    brushBox.replaceChildren(...UNAVAIL_BRUSHES.map(br => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'person-pill' + (activeUnavailBrush === br.value ? ' active' : '');
+      b.textContent = br.label;
+      b.onclick = () => {
+        activeUnavailBrush = br.value;
+        renderUnavailModal();
+      };
+      return b;
+    }));
+
+    byId('unavail-cal-title').textContent = `${activePerson.name} — ${year} 年 ${month + 1} 月（點擊日期複選）`;
+    const cal = byId('unavail-cal-grid');
+    cal.replaceChildren();
+    ['一', '二', '三', '四', '五', '六', '日'].forEach(w => {
+      const h = document.createElement('div');
+      h.className = 'cal-head';
+      h.textContent = '週' + w;
+      cal.append(h);
+    });
+
+    const firstDay = new Date(year, month, 1);
+    const leadingBlanks = (firstDay.getDay() + 6) % 7;
+    for (let i = 0; i < leadingBlanks; i++) {
+      cal.append(document.createElement('div'));
+    }
+
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    for (let day = 1; day <= daysInMonth; day++) {
+      const d = new Date(year, month, day);
+      const dk = dateKey(d);
+      const key = activePerson.id + '/' + dk;
+      const cur = state.unavailable[key];
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const summary = formatUnavailSummary(cur);
+      btn.className = 'cal-day' + (summary ? ' mode-' + summary.cls : '');
+      const labelTxt = summary ? summary.short : '可排';
+      btn.innerHTML = `<span>${day}</span><small>${labelTxt}</small>`;
+      if (cur?.note) btn.title = cur.note;
+      btn.onclick = () => {
+        const curFlags = getUnavailFlags(cur);
+        const note = cur?.note || '';
+        let nextFlags;
+        if (activeUnavailBrush === 'all') {
+          nextFlags = curFlags.includes('all') ? [] : ['all'];
+        } else {
+          const base = curFlags.filter(f => f !== 'all');
+          if (base.includes(activeUnavailBrush)) {
+            nextFlags = base.filter(f => f !== activeUnavailBrush);
+          } else {
+            nextFlags = [...base, activeUnavailBrush];
+          }
+        }
+        if (nextFlags.length === 0) {
+          delete state.unavailable[key];
+        } else {
+          state.unavailable[key] = { flags: nextFlags, note };
+        }
+        saveState(`已更新 ${activePerson.name} 預約不可排班設定`);
+        renderUnavailModal();
+        render();
+      };
+      cal.append(btn);
+    }
+
+    const list = byId('unavail-all-list');
+    const pMap = new Map(state.people.map(p => [p.id, p.name]));
+    const items = Object.entries(state.unavailable)
+      .filter(([k, val]) => {
+        const idx = k.lastIndexOf('/');
+        return idx > 0 && k.slice(idx + 1).startsWith(monthPrefix) && getUnavailFlags(val).length > 0;
+      })
+      .sort(([a], [b]) => {
+        const da = a.slice(a.lastIndexOf('/') + 1);
+        const db = b.slice(b.lastIndexOf('/') + 1);
+        return da.localeCompare(db) || a.localeCompare(b);
+      });
+
+    if (items.length === 0) {
+      const li = document.createElement('li');
+      li.style.color = 'var(--muted)';
+      li.textContent = '本月尚未設定任何預約不可排班日期。';
+      list.replaceChildren(li);
+    } else {
+      list.replaceChildren(...items.map(([k, val]) => {
+        const idx = k.lastIndexOf('/');
+        const pid = k.slice(0, idx);
+        const dk = k.slice(idx + 1);
+        const li = document.createElement('li');
+        const summary = formatUnavailSummary(val);
+        const tag = `<span class="unavail-tag ${summary.cls}">${escapeHtml(summary.label)}</span>`;
+        const noteHtml = val.note ? ` <span style="color:var(--muted)">(${escapeHtml(val.note)})</span>` : '';
+        const left = document.createElement('span');
+        left.innerHTML = `<strong>${escapeHtml(pMap.get(pid) || '未知')}</strong> · ${dk} ${tag}${noteHtml}`;
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'danger-text';
+        del.textContent = '移除';
+        del.onclick = () => {
+          delete state.unavailable[k];
+          saveState('已移除預約不可排班日期');
+          renderUnavailModal();
+          render();
+        };
+        li.append(left, del);
+        return li;
+      }));
+    }
+  }
+
+  byId('btn-unavail').onclick = () => openUnavailModal();
+  byId('unavail-start').addEventListener('change', () => {
+    const s = byId('unavail-start').value;
+    const e = byId('unavail-end').value;
+    if (s && (!e || e < s)) byId('unavail-end').value = s;
+  });
+  byId('unavail-range-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const sStr = byId('unavail-start').value;
+    const eStr = byId('unavail-end').value;
+    if (!sStr || !eStr || eStr < sStr) {
+      alert('請確認結束日期不早於開始日期。');
+      return;
+    }
+    const [sy, sm, sd] = sStr.split('-').map(Number);
+    const [ey, em, ed] = eStr.split('-').map(Number);
+    const start = new Date(sy, sm - 1, sd);
+    const end = new Date(ey, em - 1, ed);
+    const daySpan = Math.round((end - start) / 86400000) + 1;
+    if (daySpan > 62) {
+      alert('單次區間最多設定 62 天。');
+      return;
+    }
+    const checkedFlags = [...byId('unavail-range-form').querySelectorAll('input[name="unavail-flag"]:checked')].map(el => el.value);
+    if (checkedFlags.length === 0) {
+      alert('請至少勾選一個要限制的洗腎班別或全天預休。');
+      return;
+    }
+    const flags = checkedFlags.includes('all') ? ['all'] : checkedFlags;
+    const note = byId('unavail-note').value.trim();
+    const activePerson = state.people.find(p => p.id === activeUnavailPersonId);
+    if (!activePerson) return;
+
+    for (let i = 0; i < daySpan; i++) {
+      const dk = dateKey(addDays(start, i));
+      const key = activePerson.id + '/' + dk;
+      const existing = getUnavailFlags(state.unavailable[key]);
+      const merged = flags.includes('all')
+        ? ['all']
+        : [...new Set([...existing.filter(f => f !== 'all'), ...flags])];
+      state.unavailable[key] = { flags: merged, note: note || state.unavailable[key]?.note || '' };
+    }
+    byId('unavail-note').value = '';
+    saveState(`已新增 ${activePerson.name} 的預約不可排班（${daySpan} 天）`);
+    renderUnavailModal();
+    render();
+  });
+
+  // --- Copy Previous Period Quotas ---
+  byId('btn-copy-prev-quotas').onclick = () => {
+    const prevKey = prevQuotaKey();
+    const curKey = currentQuotaKey();
+    const prevMap = state.quotas[prevKey];
+    if (!prevMap || Object.keys(prevMap).length === 0) {
+      byId('status').textContent = '上一個區間尚未設定任何目標班數。';
+      return;
+    }
+    state.quotas[curKey] = JSON.parse(JSON.stringify(prevMap));
+    saveState('已複製上一區間的每人目標班數');
+    render();
+  };
+
+  // --- Yuli & Guanshan Fixed Weekly Template Modal ---
+  let draftYuliTpl = null;
+  let draftGuanshanTpl = null;
+
+  function makePersonSelect(selectedId, onChange) {
+    const sel = document.createElement('select');
+    sel.add(new Option('（未指定／由系統排）', ''));
+    state.people.forEach(p => sel.add(new Option(p.name, p.id)));
+    sel.value = state.people.some(p => p.id === selectedId) ? selectedId : '';
+    sel.onchange = () => onChange(sel.value);
+    return sel;
+  }
+
+  function renderYuliModal() {
+    const dayNames = { 1: '週一', 2: '週二', 3: '週三', 4: '週四', 5: '週五' };
+    const oddBox = byId('yuli-odd-rows');
+    const evenBox = byId('yuli-even-rows');
+    const satBox = byId('yuli-sat-rows');
+    const gsBox = byId('guanshan-tpl-rows');
+    oddBox.replaceChildren();
+    evenBox.replaceChildren();
+    satBox.replaceChildren();
+    gsBox.replaceChildren();
+
+    [1, 2, 3, 4, 5].forEach(dow => {
+      const rOdd = document.createElement('div');
+      rOdd.className = 'yuli-row';
+      rOdd.innerHTML = `<span>${dayNames[dow]}</span>`;
+      rOdd.append(makePersonSelect(draftYuliTpl.odd[dow], v => { draftYuliTpl.odd[dow] = v; }));
+      oddBox.append(rOdd);
+
+      const rEven = document.createElement('div');
+      rEven.className = 'yuli-row';
+      rEven.innerHTML = `<span>${dayNames[dow]}</span>`;
+      rEven.append(makePersonSelect(draftYuliTpl.even[dow], v => { draftYuliTpl.even[dow] = v; }));
+      evenBox.append(rEven);
+    });
+
+    [1, 2, 3, 4, 5].forEach(wk => {
+      const rSat = document.createElement('div');
+      rSat.className = 'yuli-row';
+      rSat.innerHTML = `<span>第${wk}個週六</span>`;
+      rSat.append(makePersonSelect(draftYuliTpl.satByWeek[wk], v => { draftYuliTpl.satByWeek[wk] = v; }));
+      satBox.append(rSat);
+    });
+
+    const gsRows = [
+      { key: 'wedAm', label: '每週三（當月每個週三）早班' },
+      { key: 'week1FriSat', label: '當月第1個週五／六（整天）' },
+      { key: 'week3FriSat', label: '當月第3個週五／六（整天）' }
+    ];
+    gsRows.forEach(item => {
+      const row = document.createElement('div');
+      row.className = 'yuli-row';
+      row.innerHTML = `<span>${item.label}</span>`;
+      row.append(makePersonSelect(draftGuanshanTpl[item.key], v => { draftGuanshanTpl[item.key] = v; }));
+      gsBox.append(row);
+    });
+  }
+
+  byId('btn-yuli').onclick = () => {
+    draftYuliTpl = JSON.parse(JSON.stringify(state.yuliTemplate || DEFAULT_YULI_TEMPLATE(state.people)));
+    draftGuanshanTpl = JSON.parse(JSON.stringify(state.guanshanTemplate || DEFAULT_GUANSHAN_TEMPLATE(state.people)));
+    renderYuliModal();
+    byId('yuli-dialog').showModal();
+  };
+  byId('btn-yuli-reset').onclick = () => {
+    draftYuliTpl = DEFAULT_YULI_TEMPLATE(state.people);
+    draftGuanshanTpl = DEFAULT_GUANSHAN_TEMPLATE(state.people);
+    renderYuliModal();
+  };
+  byId('btn-yuli-save').onclick = () => {
+    state.yuliTemplate = draftYuliTpl;
+    state.guanshanTemplate = draftGuanshanTpl;
+    byId('yuli-dialog').close();
+    saveState('已儲存玉里與關山固定班表範本');
+    render();
+  };
+  byId('btn-yuli-apply').onclick = () => {
+    state.yuliTemplate = draftYuliTpl;
+    state.guanshanTemplate = draftGuanshanTpl;
+    const pDates = getPeriodDates();
+    const yuliCount = applyYuliTemplateToDates(state, pDates, true);
+    const gsCount = applyGuanshanTemplateToDates(state, pDates, true);
+    pDates.forEach(d => {
+      const mk = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      state.yuliInitializedMonths[mk] = true;
+      state.guanshanInitializedMonths[mk] = true;
+    });
+    byId('yuli-dialog').close();
+    saveState(`已套用固定班表（玉里 ${yuliCount} 天、關山 ${gsCount} 天）`);
+    render();
+  };
+
+  // --- Outpatient Clinic Modal ---
+  let draftClinicBlocks = {};
+
+  function renderClinicModal() {
+    const slots = [
+      { dow: 1, shiftId: 'morning', label: '一早' },
+      { dow: 1, shiftId: 'afternoon', label: '一午' },
+      { dow: 2, shiftId: 'morning', label: '二早' },
+      { dow: 2, shiftId: 'afternoon', label: '二午' },
+      { dow: 3, shiftId: 'morning', label: '三早' },
+      { dow: 3, shiftId: 'afternoon', label: '三午' },
+      { dow: 4, shiftId: 'morning', label: '四早' },
+      { dow: 4, shiftId: 'afternoon', label: '四午' },
+      { dow: 5, shiftId: 'morning', label: '五早' },
+      { dow: 5, shiftId: 'afternoon', label: '五午' },
+      { dow: 6, shiftId: 'morning', label: '六早' },
+      { dow: 6, shiftId: 'afternoon', label: '六午' }
+    ];
+
+    const hTr = document.createElement('tr');
+    const thP = document.createElement('th');
+    thP.textContent = '人員';
+    hTr.append(thP);
+    slots.forEach(sl => {
+      const th = document.createElement('th');
+      th.className = 'center';
+      th.textContent = sl.label;
+      hTr.append(th);
+    });
+    byId('clinic-head').replaceChildren(hTr);
+
+    const rows = state.people.map(p => {
+      const tr = document.createElement('tr');
+      const tdName = document.createElement('td');
+      tdName.innerHTML = `<strong>${escapeHtml(p.name)}</strong>`;
+      tr.append(tdName);
+      slots.forEach(sl => {
+        const key = `${sl.dow}:${sl.shiftId}`;
+        const td = document.createElement('td');
+        td.className = 'center';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.style.minHeight = '18px';
+        cb.style.width = '18px';
+        cb.style.height = '18px';
+        cb.checked = Boolean(draftClinicBlocks?.[p.id]?.[key]);
+        cb.onchange = () => {
+          if (!draftClinicBlocks[p.id]) draftClinicBlocks[p.id] = {};
+          if (cb.checked) draftClinicBlocks[p.id][key] = true;
+          else delete draftClinicBlocks[p.id][key];
+        };
+        td.append(cb);
+        tr.append(td);
+      });
+      return tr;
+    });
+    byId('clinic-body').replaceChildren(...rows);
+  }
+
+  byId('btn-clinic').onclick = () => {
+    draftClinicBlocks = JSON.parse(JSON.stringify(state.clinicBlocks || DEFAULT_CLINIC_BLOCKS(state.people)));
+    renderClinicModal();
+    byId('clinic-dialog').showModal();
+  };
+  byId('btn-clinic-reset').onclick = () => {
+    draftClinicBlocks = DEFAULT_CLINIC_BLOCKS(state.people);
+    renderClinicModal();
+  };
+  byId('btn-clinic-save').onclick = () => {
+    state.clinicBlocks = draftClinicBlocks;
+    byId('clinic-dialog').close();
+    saveState('已儲存門診時間設定');
+    render();
+  };
+
+  // --- Shift & Rule Settings Modal ---
+  let draftShifts = [];
+
+  function openSettingsModal() {
+    draftShifts = state.shifts.map(s => ({ ...s }));
+    renderShiftEditor();
+    byId('settings-dialog').showModal();
+  }
+
+  function renderShiftEditor() {
+    const list = byId('shift-editor-list');
+    list.replaceChildren();
+    draftShifts.forEach((s, idx) => {
+      const row = document.createElement('div');
+      row.className = 'shift-row';
+
+      const nameIn = document.createElement('input');
+      nameIn.value = s.name;
+      nameIn.maxLength = 15;
+      nameIn.placeholder = '名稱';
+      nameIn.oninput = () => { s.name = nameIn.value; };
+
+      const shortIn = document.createElement('input');
+      shortIn.value = s.short;
+      shortIn.maxLength = 2;
+      shortIn.placeholder = '簡稱';
+      shortIn.oninput = () => { s.short = shortIn.value; };
+
+      const typeSel = document.createElement('select');
+      typeSel.add(new Option('洗腎班', 'dialysis'));
+      typeSel.add(new Option('24h值班', 'oncall'));
+      typeSel.add(new Option('支援班', 'support'));
+      typeSel.add(new Option('休假', 'off'));
+      typeSel.value = s.isWork ? (s.category === 'oncall' ? 'oncall' : s.category === 'support' ? 'support' : 'dialysis') : 'off';
+
+      const startIn = document.createElement('input');
+      startIn.type = 'time';
+      startIn.value = s.start;
+      startIn.disabled = !s.isWork;
+
+      const endIn = document.createElement('input');
+      endIn.type = 'time';
+      endIn.value = s.end;
+      endIn.disabled = !s.isWork;
+
+      const hoursIn = document.createElement('input');
+      hoursIn.type = 'number';
+      hoursIn.min = '0';
+      hoursIn.max = '24';
+      hoursIn.step = '0.5';
+      hoursIn.value = s.hours;
+      hoursIn.disabled = !s.isWork;
+      hoursIn.oninput = () => { s.hours = Math.max(0, Number(hoursIn.value) || 0); };
+
+      const hcIn = document.createElement('input');
+      hcIn.type = 'number';
+      hcIn.min = '0';
+      hcIn.max = '99';
+      hcIn.value = s.minHeadcount;
+      hcIn.disabled = !s.isWork;
+      hcIn.oninput = () => { s.minHeadcount = Math.max(0, parseInt(hcIn.value || 0, 10) || 0); };
+
+      const syncTimes = () => {
+        s.start = startIn.value;
+        s.end = endIn.value;
+        if (s.start && s.end) {
+          s.hours = computeHours(s.start, s.end);
+          hoursIn.value = s.hours;
+        }
+      };
+      startIn.onchange = syncTimes;
+      endIn.onchange = syncTimes;
+
+      typeSel.onchange = () => {
+        s.category = typeSel.value;
+        s.isWork = typeSel.value !== 'off';
+        startIn.disabled = !s.isWork;
+        endIn.disabled = !s.isWork;
+        hoursIn.disabled = !s.isWork;
+        hcIn.disabled = !s.isWork;
+        if (!s.isWork) {
+          s.hours = 0;
+          s.minHeadcount = 0;
+          hoursIn.value = 0;
+          hcIn.value = 0;
+        }
+      };
+
+      const colorIn = document.createElement('input');
+      colorIn.type = 'color';
+      colorIn.value = s.color;
+      colorIn.oninput = () => {
+        s.color = colorIn.value;
+        s.textColor = contrastText(s.color);
+      };
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'danger-text';
+      delBtn.textContent = '刪除';
+      delBtn.disabled = draftShifts.length <= 1;
+      delBtn.onclick = () => {
+        draftShifts.splice(idx, 1);
+        renderShiftEditor();
+      };
+
+      row.append(nameIn, shortIn, typeSel, startIn, endIn, hoursIn, hcIn, colorIn, delBtn);
+      list.append(row);
+    });
+  }
+
+  byId('btn-settings').onclick = openSettingsModal;
+  byId('btn-add-shift').onclick = () => {
+    draftShifts.push({
+      id: uid('s'),
+      name: '新班別',
+      short: '新',
+      start: '09:00',
+      end: '18:00',
+      hours: 8,
+      color: '#e0f2fe',
+      textColor: '#075985',
+      isWork: true,
+      category: 'dialysis',
+      minHeadcount: 1
+    });
+    renderShiftEditor();
+  };
+  byId('btn-reset-shifts').onclick = () => {
+    if (!confirm('確定恢復為預設班別（早／午／晚／腎科值班／玉里／關山早班／關山／診所早班／診所中班／休假）嗎？')) return;
+    draftShifts = DEFAULT_SHIFTS();
+    renderShiftEditor();
+  };
+  byId('btn-save-settings').onclick = () => {
+    const cleaned = draftShifts.map(s => ({
+      ...s,
+      name: s.name.trim() || '未命名',
+      short: (s.short.trim() || s.name.trim() || '?').slice(0, 2)
+    }));
+    const validIds = new Set(cleaned.map(s => s.id));
+    state.entries = normalizeEntries(state.entries, validIds);
+    state.shifts = cleaned;
+    state.rules = {
+      enforceRest: false,
+      minRestHours: 0,
+      maxConsecutiveWorkDays: 0
+    };
+    byId('settings-dialog').close();
+    saveState('已更新班別與排班規則');
+    render();
+  };
+
+  // --- Auto Schedule Modal ---
+  byId('btn-auto').onclick = () => {
+    if (state.people.length === 0) {
+      byId('status').textContent = '請先加入至少一位人員再執行自動排班。';
+      return;
+    }
+
+    const qKey = currentQuotaKey();
+    byId('auto-quota-title').textContent = `${byId('period').textContent} 每人目標班數（留白＝不限、填 0＝不排該類班）：`;
+    const aqBody = byId('auto-quota-body');
+    aqBody.replaceChildren(...state.people.map(p => {
+      const q = getPersonQuota(p.id, qKey);
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td><strong>${escapeHtml(p.name)}</strong></td>
+        <td class="center"><input type="number" min="0" max="62" class="quota-input" data-aq-person="${escapeHtml(p.id)}" data-aq-field="dialysis" placeholder="不限" value="${q.dialysis !== null ? q.dialysis : ''}"></td>
+        <td class="center"><input type="number" min="0" max="31" class="quota-input" data-aq-person="${escapeHtml(p.id)}" data-aq-field="oncall" placeholder="不限" value="${q.oncall !== null ? q.oncall : ''}"></td>`;
+      return tr;
+    }));
+
+    byId('auto-dialog').showModal();
+  };
+
+  byId('auto-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const mode = byId('auto-mode').value;
+    const applyYuliTpl = byId('auto-apply-yuli').checked;
+    const allowCombo = byId('auto-allow-combo').checked;
+    const qKey = currentQuotaKey();
+
+    byId('auto-quota-body').querySelectorAll('input[data-aq-person]').forEach(inp => {
+      setPersonQuota(inp.dataset.aqPerson, inp.dataset.aqField, inp.value, qKey);
+    });
+
+    const headcounts = {};
+    state.shifts.filter(s => s.isWork).forEach(s => {
+      headcounts[s.id] = Math.min(1, Math.max(0, Number(s.minHeadcount || 0)));
+    });
+
+    const result = runAutoSchedule(mode, headcounts, { allowCombo, applyYuliTpl });
+    byId('auto-dialog').close();
+    const msg = result.unfulfilled > 0
+      ? `自動排班完成：已指派 ${result.assigned} 班，另有 ${result.unfulfilled} 個班次因目標上限、預約不值班或人力不足無法排入`
+      : `自動排班完成：已指派 ${result.assigned} 班`;
+    saveState(msg);
+    render();
+  });
+
+  // --- Clear Period ---
+  byId('btn-clear-period').onclick = () => {
+    if (state.people.length === 0) return;
+    if (!confirm('確定要清空目前檢視區間的所有排班嗎？')) return;
+    const periodDates = getPeriodDates();
+    state.people.forEach(p => {
+      periodDates.forEach(d => {
+        delete state.entries[p.id + '/' + dateKey(d)];
+      });
+    });
+    closeCellPopover();
+    saveState('已清空目前區間班表');
+    render();
+  };
+
+  // --- Navigation & View Switch ---
+  byId('view-week').onclick = () => { viewMode = 'week'; closeCellPopover(); render(); };
+  byId('view-month').onclick = () => { viewMode = 'month'; closeCellPopover(); render(); };
+  byId('prev').onclick = () => {
+    anchorDate = viewMode === 'week'
+      ? addDays(anchorDate, -7)
+      : new Date(anchorDate.getFullYear(), anchorDate.getMonth() - 1, 1);
+    closeCellPopover();
+    render();
+  };
+  byId('next').onclick = () => {
+    anchorDate = viewMode === 'week'
+      ? addDays(anchorDate, 7)
+      : new Date(anchorDate.getFullYear(), anchorDate.getMonth() + 1, 1);
+    closeCellPopover();
+    render();
+  };
+  byId('today').onclick = () => {
+    anchorDate = new Date();
+    closeCellPopover();
+    render();
+  };
+  byId('conflict-badge').onclick = () => {
+    byId('conflicts-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  // --- Export / Backup / Print ---
+  function downloadBlob(content, filename, mime) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function csvCell(val) {
+    const s = String(val ?? '');
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  }
+
+  byId('btn-export-csv').onclick = () => {
+    const periodDates = getPeriodDates();
+    const sMap = shiftMap();
+    const qKey = currentQuotaKey();
+    const headers = [
+      '人員',
+      '洗腎班目標',
+      '值班目標',
+      ...periodDates.map(d => `${dateKey(d)}(週${WEEKDAYS[d.getDay()]})`),
+      ...state.shifts.map(s => `${s.name}次數`),
+      '預約不值班／預休日期'
+    ];
+    const rows = [headers.map(csvCell).join(',')];
+
+    state.people.forEach(p => {
+      const counts = Object.fromEntries(state.shifts.map(s => [s.id, 0]));
+      const unavailDates = [];
+      const dayVals = periodDates.map(d => {
+        const dk = dateKey(d);
+        const u = state.unavailable[p.id + '/' + dk];
+        if (u) unavailDates.push(`${dk}(${u.mode === 'all' ? '全休' : u.mode === 'dialysis' ? '不洗' : '不值'})`);
+        const dayShifts = getCellShifts(p.id + '/' + dk, sMap);
+        if (dayShifts.length === 0) return '未排班';
+        dayShifts.forEach(s => {
+          counts[s.id] = (counts[s.id] || 0) + 1;
+        });
+        return dayShifts.map(s => s.name).join('+');
+      });
+      const q = getPersonQuota(p.id, qKey);
+      rows.push([
+        p.name,
+        q.dialysis !== null ? q.dialysis : '不限',
+        q.oncall !== null ? q.oncall : '不限',
+        ...dayVals,
+        ...state.shifts.map(s => counts[s.id] || 0),
+        unavailDates.join('、')
+      ].map(csvCell).join(','));
+    });
+
+    const filename = `洗腎腎科排班表_${dateKey(periodDates[0])}_${dateKey(periodDates[periodDates.length - 1])}.csv`;
+    downloadBlob('\uFEFF' + rows.join('\r\n'), filename, 'text/csv;charset=utf-8');
+    byId('status').textContent = `已匯出 ${filename}`;
+  };
+
+  byId('btn-print').onclick = () => window.print();
+
+  byId('btn-backup').onclick = () => {
+    const payload = JSON.stringify({ version: 6, exportedAt: new Date().toISOString(), data: state }, null, 2);
+    const filename = `排班備份_${dateKey(new Date())}.json`;
+    downloadBlob(payload, filename, 'application/json');
+    byId('status').textContent = `已下載備份檔 ${filename}`;
+  };
+
+  byId('btn-restore').onclick = () => byId('restore-file').click();
+  byId('restore-file').addEventListener('change', async e => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const raw = parsed?.data || parsed;
+      if (!Array.isArray(raw?.people) || !Array.isArray(raw?.shifts)) {
+        throw new Error('格式不符');
+      }
+      state = normalizeState(raw);
+      saveState('已成功匯入 JSON 備份');
+      render();
+    } catch {
+      alert('無法匯入此 JSON 檔案，請確認是否為本工具匯出的備份格式。');
+    }
+  });
+
+  document.querySelectorAll('[data-close]').forEach(btn => {
+    btn.addEventListener('click', () => byId(btn.dataset.close).close());
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
