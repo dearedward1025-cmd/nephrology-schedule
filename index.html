@@ -690,6 +690,10 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
         <input id="person-target-dialysis" name="targetDialysis" type="number" min="0" max="62" placeholder="不限">
       </div>
       <div class="field">
+        <label for="person-target-night">本區間晚班目標</label>
+        <input id="person-target-night" name="targetNight" type="number" min="0" max="31" placeholder="1/3">
+      </div>
+      <div class="field">
         <label for="person-target-oncall">本區間值班目標</label>
         <input id="person-target-oncall" name="targetOncall" type="number" min="0" max="31" placeholder="不限">
       </div>
@@ -952,6 +956,7 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
               <tr>
                 <th>人員</th>
                 <th class="center">洗腎班目標（早/午/晚）</th>
+                <th class="center">晚班目標（留白=1/3）</th>
                 <th class="center">腎科值班目標（24h）</th>
               </tr>
             </thead>
@@ -1633,6 +1638,7 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
     const q = state.quotas[qKey]?.[personId];
     return {
       dialysis: parseQuotaValue(q?.dialysis),
+      night: parseQuotaValue(q?.night),
       oncall: parseQuotaValue(q?.oncall)
     };
   }
@@ -1909,6 +1915,9 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
         const target = oncall ? quota.oncall : quota.dialysis;
         const cur = oncall ? oncallCount.get(p.id) : dialysisCount.get(p.id);
         if (target !== null && cur >= target) return false;
+        if (shift.id === 'night' && quota.night !== null && (specificShiftCount.get(p.id)?.night || 0) >= quota.night) {
+          return false;
+        }
       }
 
       if (rules.enforceRest) {
@@ -1932,6 +1941,25 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
       let err = 0;
       let minC = Infinity;
       let maxC = -Infinity;
+      if (q.night !== null) {
+        const newNight = (sc.night || 0) + (assignedShift.id === 'night' ? 1 : 0);
+        if (assignedShift.id === 'night') {
+          err += newNight <= q.night ? -10 : 500;
+        }
+        const dayShifts = activeDialysisShifts.filter(ds => ds.id !== 'night');
+        const dayWeight = dayShifts.reduce((s, ds) => s + Math.max(0, Number(headcounts[ds.id] ?? ds.minHeadcount ?? 0)), 0);
+        const remTotal = Math.max(0, newTotal - newNight);
+        dayShifts.forEach(ds => {
+          const w = Math.max(0, Number(headcounts[ds.id] ?? ds.minHeadcount ?? 0));
+          const prop = dayWeight > 0 ? w / dayWeight : 1 / Math.max(1, dayShifts.length);
+          const newCnt = (sc[ds.id] || 0) + (ds.id === assignedShift.id ? 1 : 0);
+          if (newCnt < minC) minC = newCnt;
+          if (newCnt > maxC) maxC = newCnt;
+          err += Math.pow(newCnt - remTotal * prop, 2) / prop;
+        });
+        const spread = dayShifts.length > 1 && maxC >= minC ? maxC - minC : 0;
+        return err + spread * spread * 4;
+      }
       activeDialysisShifts.forEach(ds => {
         const w = Math.max(0, Number(headcounts[ds.id] ?? ds.minHeadcount ?? 0));
         const prop = w / totalDialysisDailyWeight;
@@ -1960,6 +1988,7 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
     const avgDialysisPerPerson = (nonSundayPeriodDays * totalDialysisDailyWeight) / Math.max(1, state.people.length);
     const fairNightCap = personId => {
       const q = getPersonQuota(personId, qKey);
+      if (q.night !== null) return q.night;
       if (q.dialysis !== null) return Math.ceil(q.dialysis * nightProp);
       return Math.ceil(Math.max(avgDialysisPerPerson, dialysisCount.get(personId) + 1) * nightProp);
     };
@@ -1971,12 +2000,13 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
       const curNight = specificShiftCount.get(p.id)?.night || 0;
       const preferNightWithOncall = Boolean(shift && shift.id === 'night' && oncallToday && curNight < fairNightCap(p.id));
       const q = getPersonQuota(p.id, qKey);
+      const nightTargetBoost = shift && shift.id === 'night' && q.night !== null && curNight < q.night ? -200 : 0;
       const ca = dialysisCount.get(p.id);
       const hasNeed = q.dialysis !== null && ca < q.dialysis ? 0 : 1;
       const ratio = q.dialysis !== null && q.dialysis > 0 ? ca / q.dialysis : ca / 100;
       const tot = dialysisCount.get(p.id) + oncallCount.get(p.id) + supportCount.get(p.id);
       const workPenalty = preferNightWithOncall ? -5000 : todayWork * 10000;
-      return workPenalty + hasNeed * 1000 + ratio * 100 + ca * 2 + tot * 0.1;
+      return workPenalty + nightTargetBoost + hasNeed * 1000 + ratio * 100 + ca * 2 + tot * 0.1;
     };
 
     let assigned = 0;
@@ -2240,6 +2270,7 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
           if (candWork.length > 0) continue;
           const q = getPersonQuota(cand.id, qKey);
           if (q.dialysis !== null && dialysisCount.get(cand.id) + missingSatShifts.length > q.dialysis) continue;
+          if (q.night !== null && missingSatShifts.some(s => s.id === 'night') && (specificShiftCount.get(cand.id)?.night || 0) + 1 > q.night) continue;
           if (!missingSatShifts.every(s => canPersonTakeSatShift(cand, s))) continue;
           targetPerson = cand;
           break;
@@ -2252,6 +2283,7 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
         missingSatShifts.forEach(s => {
           const q = getPersonQuota(targetPerson.id, qKey);
           if (q.dialysis !== null && dialysisCount.get(targetPerson.id) >= q.dialysis) return;
+          if (s.id === 'night' && q.night !== null && (sc.night || 0) >= q.night) return;
           if (!canPersonTakeSatShift(targetPerson, s)) return;
           state.entries[key] = [...getCellShiftIds(key).filter(id => sMap.get(id)?.isWork), s.id];
           sc[s.id] = (sc[s.id] || 0) + 1;
@@ -2309,6 +2341,10 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
               const totalDialysisToday = existingDialysisToday + extraToday;
               const q = getPersonQuota(p.id, qKey);
               if (q.dialysis !== null && (dialysisCount.get(p.id) + extraToday) >= q.dialysis) continue;
+              if (shift.id === 'night' && q.night !== null) {
+                const nightSoFar = (specificShiftCount.get(p.id)?.night || 0) + prevSameDay.filter(a => a.shift.id === 'night').length;
+                if (nightSoFar >= q.night) continue;
+              }
 
               const okClean = extraToday === 0 && canTakeShift(p, shift, d, dk, prevDk, nextDk, false);
               const okCombo = !okClean && allowCombo && canTakeShift(p, shift, d, dk, prevDk, nextDk, true);
@@ -2373,9 +2409,27 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
         const sc = specificShiftCount.get(personId);
         const totalD = activeDialysisShifts.reduce((acc, ds) => acc + (sc[ds.id] || 0), 0);
         if (totalD === 0) return 0;
+        const q = getPersonQuota(personId, qKey);
         let err = 0;
         let minC = Infinity;
         let maxC = -Infinity;
+        if (q.night !== null) {
+          const nightCnt = sc.night || 0;
+          err += Math.pow(nightCnt - q.night, 2) * 200;
+          const dayShifts = activeDialysisShifts.filter(ds => ds.id !== 'night');
+          const dayWeight = dayShifts.reduce((s, ds) => s + Math.max(0, Number(headcounts[ds.id] ?? ds.minHeadcount ?? 0)), 0);
+          const remTotal = Math.max(0, totalD - nightCnt);
+          dayShifts.forEach(ds => {
+            const w = Math.max(0, Number(headcounts[ds.id] ?? ds.minHeadcount ?? 0));
+            const prop = dayWeight > 0 ? w / dayWeight : 1 / Math.max(1, dayShifts.length);
+            const cnt = sc[ds.id] || 0;
+            if (cnt < minC) minC = cnt;
+            if (cnt > maxC) maxC = cnt;
+            err += Math.pow(cnt - remTotal * prop, 2) / prop;
+          });
+          const spread = dayShifts.length > 1 && maxC >= minC ? maxC - minC : 0;
+          return err + spread * spread * 4;
+        }
         activeDialysisShifts.forEach(ds => {
           const w = Math.max(0, Number(headcounts[ds.id] ?? ds.minHeadcount ?? 0));
           const prop = w / totalDialysisDailyWeight;
@@ -2602,9 +2656,11 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
     const nonSundayDays = periodDates.filter(d => d.getDay() !== 0).length;
     const allDays = periodDates.length;
     const dialysisDaily = state.shifts.filter(isDialysisShift).reduce((s, x) => s + (x.minHeadcount || 0), 0);
+    const nightDaily = Math.min(1, Math.max(0, state.shifts.find(s => s.id === 'night')?.minHeadcount || 0));
     const oncallDaily = state.shifts.filter(isOncallShift).reduce((s, x) => s + (x.minHeadcount || 0), 0);
     return {
       dialysisDemand: dialysisDaily * nonSundayDays,
+      nightDemand: nightDaily * nonSundayDays,
       oncallDemand: oncallDaily * allDays,
       nonSundayDays
     };
@@ -2612,23 +2668,38 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
 
   function updateQuotaSummaryBar(periodDates) {
     const qKey = currentQuotaKey();
-    const { dialysisDemand, oncallDemand, nonSundayDays } = computePeriodDemand(periodDates);
+    const { dialysisDemand, nightDemand, oncallDemand, nonSundayDays } = computePeriodDemand(periodDates);
     let sumD = 0;
+    let sumN = 0;
     let sumO = 0;
     let hasUnlimD = false;
+    let hasUnlimN = false;
     let hasUnlimO = false;
+    const overNightNames = [];
 
     state.people.forEach(p => {
       const q = getPersonQuota(p.id, qKey);
       if (q.dialysis === null) hasUnlimD = true;
       else sumD += q.dialysis;
+      if (q.night === null) hasUnlimN = true;
+      else sumN += q.night;
       if (q.oncall === null) hasUnlimO = true;
       else sumO += q.oncall;
+      if (q.night !== null && q.dialysis !== null && q.night > q.dialysis) {
+        overNightNames.push(p.name);
+      }
     });
 
     const dLabel = `洗腎班目標合計：<strong>${sumD}</strong>${hasUnlimD ? '+' : ''} / 總需求 <strong>${dialysisDemand}</strong> 班（週日停開，共 ${nonSundayDays} 開診日）`;
+    const nLabel = `晚班目標合計：<strong>${sumN}</strong>${hasUnlimN ? '+' : ''} / 總需求 <strong>${nightDemand}</strong> 班`;
     const oLabel = `腎科值班目標合計：<strong>${sumO}</strong>${hasUnlimO ? '+' : ''} / 總需求 <strong>${oncallDemand}</strong> 班`;
-    byId('quota-summary-bar').innerHTML = `<span>${dLabel}</span><span>${oLabel}</span>`;
+    const warnParts = [];
+    if (overNightNames.length > 0) warnParts.push(`${overNightNames.join('、')} 的晚班目標大於洗腎總目標`);
+    if (!hasUnlimN && sumN < nightDemand) warnParts.push(`晚班目標合計（${sumN}）小於總需求（${nightDemand}），將有晚班無法排入`);
+    const warnHtml = warnParts.length > 0
+      ? `<span style="color:var(--danger);font-weight:700;flex-basis:100%">⚠ ${escapeHtml(warnParts.join('；'))}</span>`
+      : '';
+    byId('quota-summary-bar').innerHTML = `<span>${dLabel}</span><span>${nLabel}</span><span>${oLabel}</span>${warnHtml}`;
   }
 
   // --- Cell Multi-Shift Picker Popover ---
@@ -3188,6 +3259,7 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
     sHeadRow.innerHTML =
       `<th>人員</th>` +
       `<th class="center">洗腎目標</th>` +
+      `<th class="center">晚班目標</th>` +
       `<th class="center">值班目標</th>` +
       state.shifts.map(s => `<th class="num" title="${escapeHtml(s.name)}">${escapeHtml(s.short)}</th>`).join('');
     byId('stats-head').replaceChildren(sHeadRow);
@@ -3224,6 +3296,34 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
       dInput.addEventListener('change', () => render());
       dTd.append(dInput, dBadge);
       tr.append(dTd);
+
+      const nightCnt = shiftCounts.night || 0;
+      const nTd = document.createElement('td');
+      nTd.className = 'center';
+      const nInput = document.createElement('input');
+      nInput.type = 'number';
+      nInput.min = '0';
+      nInput.max = '31';
+      nInput.className = 'quota-input';
+      nInput.placeholder = '1/3';
+      nInput.value = quota.night !== null ? quota.night : '';
+      nInput.setAttribute('aria-label', `${person.name} 晚班目標`);
+
+      const nBadge = document.createElement('span');
+      nBadge.className = 'quota-status ' + (quota.night === null ? '' : (nightCnt === quota.night ? 'quota-ok' : 'quota-diff'));
+      nBadge.textContent = quota.night !== null ? (nightCnt === quota.night ? '✓' : `${nightCnt}/${quota.night}`) : '';
+
+      nInput.addEventListener('input', () => {
+        setPersonQuota(person.id, 'night', nInput.value, qKey);
+        const curQ = getPersonQuota(person.id, qKey);
+        nBadge.className = 'quota-status ' + (curQ.night === null ? '' : (nightCnt === curQ.night ? 'quota-ok' : 'quota-diff'));
+        nBadge.textContent = curQ.night !== null ? (nightCnt === curQ.night ? '✓' : `${nightCnt}/${curQ.night}`) : '';
+        updateQuotaSummaryBar(periodDates);
+        saveState(`已更新 ${person.name} 晚班目標`);
+      });
+      nInput.addEventListener('change', () => render());
+      nTd.append(nInput, nBadge);
+      tr.append(nTd);
 
       const oTd = document.createElement('td');
       oTd.className = 'center';
@@ -3366,6 +3466,7 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
     e.preventDefault();
     const nameInput = byId('person-name');
     const tdInput = byId('person-target-dialysis');
+    const tnInput = byId('person-target-night');
     const toInput = byId('person-target-oncall');
     const name = nameInput.value.trim();
     if (!name) {
@@ -3385,9 +3486,11 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
     state.people.push(newPerson);
     const qKey = currentQuotaKey();
     setPersonQuota(newPerson.id, 'dialysis', tdInput.value, qKey);
+    setPersonQuota(newPerson.id, 'night', tnInput.value, qKey);
     setPersonQuota(newPerson.id, 'oncall', toInput.value, qKey);
     nameInput.value = '';
     tdInput.value = '';
+    tnInput.value = '';
     toInput.value = '';
     saveState(`已加入人員「${name}」`);
     render();
@@ -3995,6 +4098,7 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
       const tr = document.createElement('tr');
       tr.innerHTML = `<td><strong>${escapeHtml(p.name)}</strong></td>
         <td class="center"><input type="number" min="0" max="62" class="quota-input" data-aq-person="${escapeHtml(p.id)}" data-aq-field="dialysis" placeholder="不限" value="${q.dialysis !== null ? q.dialysis : ''}"></td>
+        <td class="center"><input type="number" min="0" max="31" class="quota-input" data-aq-person="${escapeHtml(p.id)}" data-aq-field="night" placeholder="1/3" value="${q.night !== null ? q.night : ''}"></td>
         <td class="center"><input type="number" min="0" max="31" class="quota-input" data-aq-person="${escapeHtml(p.id)}" data-aq-field="oncall" placeholder="不限" value="${q.oncall !== null ? q.oncall : ''}"></td>`;
       return tr;
     }));
