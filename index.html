@@ -317,6 +317,7 @@ table.roster.month-mode .chip{padding:1px 4px;font-size:11px}
 .unavail-tag.oncall{background:#fff7ed;color:#c2410c;border:1px solid #fed7aa}
 .unavail-tag.dialysis{background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd}
 .unavail-tag.all{background:#f3e8ff;color:#6b21a8;border:1px solid #e9d5ff}
+.unavail-tag.clinic{background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0}
 
 /* Floating Cell Multi-Shift Picker Popover */
 .cell-popover{
@@ -521,6 +522,7 @@ td.summary-col,th.summary-col{
 .cal-day.mode-oncall{background:#fff7ed;border-color:#fb923c;color:#9a3412}
 .cal-day.mode-dialysis{background:#e0f2fe;border-color:#38bdf8;color:#0369a1}
 .cal-day.mode-all{background:#f3e8ff;border-color:#a855f7;color:#6b21a8}
+.cal-day.mode-clinic{background:#ecfdf5;border-color:#34d399;color:#065f46}
 .cal-day small{font-size:10px;font-weight:600}
 
 .unavail-list{
@@ -918,12 +920,25 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
     <p style="margin:0 0 12px;font-size:13px;color:var(--muted)">
       勾選各人員每週一至週六的固定門診時段；門診為「早上」者該日不可排洗腎早班，門診為「下午」者該日不可排洗腎午班。
     </p>
-    <div class="scroll">
+    <div class="scroll" style="margin-bottom:18px">
       <table class="stats-table" id="clinic-table">
         <thead id="clinic-head"></thead>
         <tbody id="clinic-body"></tbody>
       </table>
     </div>
+
+    <h3 style="margin:0 0 6px;font-size:15px">不定時／臨時門診（本月指定日期）</h3>
+    <p style="margin:0 0 10px;font-size:13px;color:var(--muted)">
+      選擇人員與「臨時早診／臨時午診」後，點擊月曆日期即可複選；當天自動避開對應洗腎早／午班（仍可兼排洗腎晚班、值班、HD／特約診）。
+    </p>
+    <div id="adhoc-person-pills" class="person-pills"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px">
+      <strong id="adhoc-cal-title" style="font-size:14px"></strong>
+      <div id="adhoc-brush-pills" class="person-pills" style="margin-bottom:0"></div>
+    </div>
+    <div id="adhoc-cal-grid" class="cal-grid"></div>
+    <strong style="font-size:13px;display:block;margin-bottom:6px">本月全員不定時門診清單：</strong>
+    <ul id="adhoc-list" class="unavail-list"></ul>
   </div>
   <div class="modal-foot">
     <button id="btn-clinic-reset" type="button" class="subtle">恢復預設門診表</button>
@@ -940,7 +955,7 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
   <form id="auto-form">
     <div class="modal-body" style="display:flex;flex-direction:column;gap:14px">
       <p style="margin:0;font-size:13px;color:var(--muted)">
-        週日自動不排洗腎班（僅排腎科值班）；玉里／關山當日不排洗腎早／午班（可排晚班）；診所支援班當日不排洗腎班；自動避開預約不可排班日期。
+        週日自動不排洗腎班（僅排腎科值班）；支援班（玉里／關山／診所）當日不排洗腎早／午班（可排晚班）；自動避開門診與預約不可排班日期。
       </p>
       <div class="field">
         <label for="auto-mode">排班模式</label>
@@ -1168,7 +1183,7 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
   }
   function supportBlocksDialysis(supportShift, dialysisShift) {
     if (!isSupportShift(supportShift) || !isDialysisShift(dialysisShift)) return false;
-    if (isYuliOrGuanshanShift(supportShift) && dialysisShift.id === 'night') return false;
+    if (dialysisShift.id === 'night') return false;
     return true;
   }
   function supportShiftsConflict(s1, s2) {
@@ -1185,11 +1200,26 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
     }
     return false;
   }
+  function getAdhocClinicFlags(entry) {
+    if (!entry) return [];
+    const arr = Array.isArray(entry) ? entry : (Array.isArray(entry.flags) ? entry.flags : []);
+    return [...new Set(arr.filter(f => f === 'morning' || f === 'afternoon'))];
+  }
+  function formatAdhocClinicSummary(entry) {
+    const flags = getAdhocClinicFlags(entry);
+    if (flags.length === 0) return null;
+    const hasM = flags.includes('morning');
+    const hasA = flags.includes('afternoon');
+    if (hasM && hasA) return { short: '🩺早午診', label: '🩺 臨時早＋午診' };
+    if (hasM) return { short: '🩺早診', label: '🩺 臨時早診' };
+    return { short: '🩺午診', label: '🩺 臨時午診' };
+  }
   function hasClinicConflict(personId, dateObj, shiftId) {
     if (shiftId !== 'morning' && shiftId !== 'afternoon') return false;
     const dow = dateObj.getDay();
-    if (dow === 0) return false;
-    return Boolean(state?.clinicBlocks?.[personId]?.[`${dow}:${shiftId}`]);
+    if (dow !== 0 && state?.clinicBlocks?.[personId]?.[`${dow}:${shiftId}`]) return true;
+    const adhoc = state?.adhocClinics?.[personId + '/' + dateKey(dateObj)];
+    return getAdhocClinicFlags(adhoc).includes(shiftId);
   }
   const UNAVAIL_BRUSHES = [
     { value: 'morning', label: '🚫 不可排洗腎早班' },
@@ -1334,7 +1364,10 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
     const clinicBlocks = raw?.clinicBlocks && typeof raw.clinicBlocks === 'object'
       ? JSON.parse(JSON.stringify(raw.clinicBlocks))
       : DEFAULT_CLINIC_BLOCKS(people);
-    return { shifts, people, entries, rules, quotas, unavailable, yuliTemplate, guanshanTemplate, yuliInitializedMonths, guanshanInitializedMonths, clinicBlocks, clinicDutyDailyDefaulted: true };
+    const adhocClinics = raw?.adhocClinics && typeof raw.adhocClinics === 'object'
+      ? JSON.parse(JSON.stringify(raw.adhocClinics))
+      : {};
+    return { shifts, people, entries, rules, quotas, unavailable, yuliTemplate, guanshanTemplate, yuliInitializedMonths, guanshanInitializedMonths, clinicBlocks, adhocClinics, clinicDutyDailyDefaulted: true };
   }
 
   function ensureYuliForDates(dates) {
@@ -3244,7 +3277,7 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
     if (dialysisWorkList.some(ds => supportWorkList.some(ss => supportBlocksDialysis(ss, ds)))) {
       const w = document.createElement('div');
       w.className = 'pop-warn';
-      w.textContent = '⛔ 玉里／關山不可兼排洗腎早／午班（可兼晚班）；診所支援班不可兼排洗腎班。';
+      w.textContent = '⛔ 支援班（玉里／關山／診所）不可兼排洗腎早／午班（可兼晚班）。';
       body.append(w);
     }
     if (hasConflictingSupport(supportWorkList)) {
@@ -3641,6 +3674,15 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
           uTag.textContent = uSummary.short;
           if (unavail.note) uTag.title = unavail.note;
           btn.append(uTag);
+        }
+        const hasMClinic = hasClinicConflict(person.id, d, 'morning');
+        const hasAClinic = hasClinicConflict(person.id, d, 'afternoon');
+        if (hasMClinic || hasAClinic) {
+          const cTag = document.createElement('span');
+          cTag.className = 'unavail-tag clinic';
+          cTag.textContent = hasMClinic && hasAClinic ? '🩺早午診' : (hasMClinic ? '🩺早診' : '🩺午診');
+          cTag.title = hasMClinic && hasAClinic ? '門診：早＋午診' : (hasMClinic ? '門診：早診' : '門診：午診');
+          btn.append(cTag);
         }
         if (conflicts && conflicts.length > 0) {
           const dot = document.createElement('span');
@@ -4352,6 +4394,118 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
 
   // --- Outpatient Clinic Modal ---
   let draftClinicBlocks = {};
+  let draftAdhocClinics = {};
+  let activeAdhocPersonId = null;
+  let activeAdhocBrush = 'morning';
+
+  function renderAdhocClinicSection() {
+    if (state.people.length === 0) return;
+    const year = anchorDate.getFullYear();
+    const month = anchorDate.getMonth();
+    const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}-`;
+    const activePerson = state.people.find(p => p.id === activeAdhocPersonId) || state.people[0];
+    activeAdhocPersonId = activePerson.id;
+
+    byId('adhoc-person-pills').replaceChildren(...state.people.map(p => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'person-pill' + (p.id === activePerson.id ? ' active' : '');
+      const cnt = Object.entries(draftAdhocClinics).filter(([k, v]) => k.startsWith(p.id + '/' + monthPrefix) && getAdhocClinicFlags(v).length > 0).length;
+      btn.textContent = cnt > 0 ? `${p.name} (${cnt})` : p.name;
+      btn.onclick = () => {
+        activeAdhocPersonId = p.id;
+        renderAdhocClinicSection();
+      };
+      return btn;
+    }));
+
+    byId('adhoc-brush-pills').replaceChildren(...[
+      { value: 'morning', label: '🩺 臨時早診' },
+      { value: 'afternoon', label: '🩺 臨時午診' }
+    ].map(br => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'person-pill' + (activeAdhocBrush === br.value ? ' active' : '');
+      b.textContent = br.label;
+      b.onclick = () => {
+        activeAdhocBrush = br.value;
+        renderAdhocClinicSection();
+      };
+      return b;
+    }));
+
+    byId('adhoc-cal-title').textContent = `${activePerson.name} — ${year} 年 ${month + 1} 月`;
+    const cal = byId('adhoc-cal-grid');
+    cal.replaceChildren();
+    ['一', '二', '三', '四', '五', '六', '日'].forEach(w => {
+      const h = document.createElement('div');
+      h.className = 'cal-head';
+      h.textContent = '週' + w;
+      cal.append(h);
+    });
+
+    const firstDay = new Date(year, month, 1);
+    const leadingBlanks = (firstDay.getDay() + 6) % 7;
+    for (let i = 0; i < leadingBlanks; i++) cal.append(document.createElement('div'));
+
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    for (let day = 1; day <= daysInMonth; day++) {
+      const d = new Date(year, month, day);
+      const dk = dateKey(d);
+      const key = activePerson.id + '/' + dk;
+      const summary = formatAdhocClinicSummary(draftAdhocClinics[key]);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cal-day' + (summary ? ' mode-clinic' : '');
+      btn.innerHTML = `<span>${day}</span><small>${summary ? summary.short : '—'}</small>`;
+      btn.onclick = () => {
+        const cur = getAdhocClinicFlags(draftAdhocClinics[key]);
+        const next = cur.includes(activeAdhocBrush)
+          ? cur.filter(f => f !== activeAdhocBrush)
+          : [...cur, activeAdhocBrush];
+        if (next.length === 0) delete draftAdhocClinics[key];
+        else draftAdhocClinics[key] = { flags: next };
+        renderAdhocClinicSection();
+      };
+      cal.append(btn);
+    }
+
+    const list = byId('adhoc-list');
+    const pMap = new Map(state.people.map(p => [p.id, p.name]));
+    const items = Object.entries(draftAdhocClinics)
+      .filter(([k, v]) => {
+        const idx = k.lastIndexOf('/');
+        return idx > 0 && k.slice(idx + 1).startsWith(monthPrefix) && getAdhocClinicFlags(v).length > 0;
+      })
+      .sort(([a], [b]) => a.slice(a.lastIndexOf('/') + 1).localeCompare(b.slice(b.lastIndexOf('/') + 1)) || a.localeCompare(b));
+
+    if (items.length === 0) {
+      const li = document.createElement('li');
+      li.style.color = 'var(--muted)';
+      li.textContent = '本月尚未設定任何不定時門診。';
+      list.replaceChildren(li);
+    } else {
+      list.replaceChildren(...items.map(([k, v]) => {
+        const idx = k.lastIndexOf('/');
+        const pid = k.slice(0, idx);
+        const dk = k.slice(idx + 1);
+        const li = document.createElement('li');
+        const summary = formatAdhocClinicSummary(v);
+        const left = document.createElement('span');
+        left.innerHTML = `<strong>${escapeHtml(pMap.get(pid) || '未知')}</strong> · ${dk} <span class="unavail-tag clinic">${escapeHtml(summary.label)}</span>`;
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'danger-text';
+        del.textContent = '移除';
+        del.onclick = () => {
+          delete draftAdhocClinics[k];
+          renderAdhocClinicSection();
+        };
+        li.append(left, del);
+        return li;
+      }));
+    }
+  }
 
   function renderClinicModal() {
     const slots = [
@@ -4407,10 +4561,12 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
       return tr;
     });
     byId('clinic-body').replaceChildren(...rows);
+    renderAdhocClinicSection();
   }
 
   byId('btn-clinic').onclick = () => {
     draftClinicBlocks = JSON.parse(JSON.stringify(state.clinicBlocks || DEFAULT_CLINIC_BLOCKS(state.people)));
+    draftAdhocClinics = JSON.parse(JSON.stringify(state.adhocClinics || {}));
     renderClinicModal();
     byId('clinic-dialog').showModal();
   };
@@ -4420,6 +4576,7 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
   };
   byId('btn-clinic-save').onclick = () => {
     state.clinicBlocks = draftClinicBlocks;
+    state.adhocClinics = draftAdhocClinics;
     byId('clinic-dialog').close();
     saveState('已儲存門診時間設定');
     render();
