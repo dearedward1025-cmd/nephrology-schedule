@@ -1799,6 +1799,18 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
               items.push({ type: 'hard', personId: person.id, personName: person.name, dateKey: dk, message: `${person.name} 於 ${dk} ${msg}` });
             }
 
+            // 4.6 Hard rule: No 2 consecutive days on-call except Saturday -> Sunday pairing
+            if (oncallList.length > 0) {
+              const prevD = addDays(d, -1);
+              const prevDKey = dateKey(prevD);
+              const isSatToSun = prevD.getDay() === 6 && d.getDay() === 0;
+              if (!isSatToSun && getCellShifts(person.id + '/' + prevDKey, sMap).some(isOncallShift)) {
+                const msg = `不可連續兩天值腎科班（前一日 ${prevDKey} 已值班，僅週六與週日可連值）`;
+                addCellConflict(person.id, dk, msg);
+                items.push({ type: 'hard', personId: person.id, personName: person.name, dateKey: dk, message: `${person.name} 於 ${dk} ${msg}` });
+              }
+            }
+
             // 5. Minimum rest gap between consecutive days (worst pair across yesterday's & today's work shifts)
             if (rules.enforceRest && prevWorkShifts.length > 0 && prevDateStr === dateKey(addDays(d, -1))) {
               let minGap = Infinity;
@@ -1962,6 +1974,12 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
       const unavail = state.unavailable[p.id + '/' + dk];
       if (unavailBlocksShift(unavail, shift)) return false;
       if (hasClinicConflict(p.id, d, shift.id)) return false;
+      if (oncall) {
+        const prevD = addDays(d, -1);
+        const nextD = addDays(d, 1);
+        if (!(prevD.getDay() === 6 && d.getDay() === 0) && getCellShifts(p.id + '/' + prevDk, sMap).some(isOncallShift)) return false;
+        if (!(d.getDay() === 6 && nextD.getDay() === 0) && getCellShifts(p.id + '/' + nextDk, sMap).some(isOncallShift)) return false;
+      }
 
       if (!support) {
         const quota = getPersonQuota(p.id, qKey);
@@ -2071,6 +2089,31 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
       return Math.ceil(Math.max(avgDialysisPerPerson, dialysisCount.get(personId) + 1) * nightProp);
     };
 
+    const weekWorkDaysMap = new Map();
+    periodDates.forEach(pd => {
+      if (pd.getDay() === 0) return;
+      const wk = dateKey(mondayOf(pd));
+      weekWorkDaysMap.set(wk, (weekWorkDaysMap.get(wk) || 0) + 1);
+    });
+    const weekDialysisCount = (personId, wkKey) => {
+      let c = 0;
+      const mon = parseDateKey(wkKey);
+      for (let i = 0; i < 6; i++) {
+        const dkStr = dateKey(addDays(mon, i));
+        c += getCellShifts(personId + '/' + dkStr, sMap).filter(isDialysisShift).length;
+      }
+      return c;
+    };
+    const weekOncallCount = (personId, wkKey) => {
+      let c = 0;
+      const mon = parseDateKey(wkKey);
+      for (let i = 0; i < 7; i++) {
+        const dkStr = dateKey(addDays(mon, i));
+        if (getCellShifts(personId + '/' + dkStr, sMap).some(isOncallShift)) c++;
+      }
+      return c;
+    };
+
     const dialysisCandidateRank = (p, dk, shift = null) => {
       const todayWorkShifts = getCellShifts(p.id + '/' + dk, sMap).filter(s => s.isWork);
       const todayWork = todayWorkShifts.length;
@@ -2083,9 +2126,14 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
       const hasNeed = q.dialysis !== null && ca < q.dialysis ? 0 : 1;
       const ratio = q.dialysis !== null && q.dialysis > 0 ? ca / q.dialysis : ca / 100;
       const tot = dialysisCount.get(p.id) + oncallCount.get(p.id) + supportCount.get(p.id);
+      const wkKey = dateKey(mondayOf(parseDateKey(dk)));
+      const wkDays = weekWorkDaysMap.get(wkKey) || 6;
+      const expectedTotal = q.dialysis !== null ? q.dialysis : avgDialysisPerPerson;
+      const expectedWeek = expectedTotal * (wkDays / Math.max(1, nonSundayPeriodDays));
+      const weeklyBalancePenalty = (weekDialysisCount(p.id, wkKey) - expectedWeek) * 30;
       const gapBonus = -Math.min(10, nearestShiftGap(p.id, dk, isDialysisShift)) * 1.5;
       const workPenalty = preferNightWithOncall ? -5000 : todayWork * 10000;
-      return workPenalty + nightTargetBoost + hasNeed * 1000 + ratio * 100 + ca * 2 + gapBonus + tot * 0.1;
+      return workPenalty + nightTargetBoost + hasNeed * 1000 + ratio * 100 + weeklyBalancePenalty + ca * 2 + gapBonus + tot * 0.1;
     };
 
     let assigned = 0;
@@ -2220,6 +2268,10 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
             if (ta !== null && tb !== null && ta > 0 && tb > 0 && Math.abs(ca / ta - cb / tb) > 1e-6) {
               return ca / ta - cb / tb;
             }
+            const wkKey = dateKey(mondayOf(d));
+            const wkA = weekOncallCount(a.id, wkKey);
+            const wkB = weekOncallCount(b.id, wkKey);
+            if (wkA !== wkB) return wkA - wkB;
             const gapA = nearestOncallGap(a.id, dayIdx);
             const gapB = nearestOncallGap(b.id, dayIdx);
             if (gapA !== gapB) return gapB - gapA;
@@ -3170,6 +3222,18 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
       w.className = 'pop-warn';
       w.textContent = '⛔ HD診與特約診不可同日排給同一人。';
       body.append(w);
+    }
+    if (hasOncall) {
+      const prevD = addDays(dateObj, -1);
+      const nextD = addDays(dateObj, 1);
+      const prevBad = !(prevD.getDay() === 6 && dow === 0) && getCellShifts(personId + '/' + dateKey(prevD), sMap).some(isOncallShift);
+      const nextBad = !(dow === 6 && nextD.getDay() === 0) && getCellShifts(personId + '/' + dateKey(nextD), sMap).some(isOncallShift);
+      if (prevBad || nextBad) {
+        const w = document.createElement('div');
+        w.className = 'pop-warn';
+        w.textContent = '⛔ 不可連續兩天值腎科班（僅週六與週日可連值）。';
+        body.append(w);
+      }
     }
     if (hasOncall && hasSupport) {
       const w = document.createElement('div');
