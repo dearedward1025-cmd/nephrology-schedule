@@ -1214,12 +1214,23 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
     if (hasM) return { short: '🩺早診', label: '🩺 臨時早診' };
     return { short: '🩺午診', label: '🩺 臨時午診' };
   }
-  function hasClinicConflict(personId, dateObj, shiftId) {
-    if (shiftId !== 'morning' && shiftId !== 'afternoon') return false;
+  function hasClinicTime(personId, dateObj, period, targetState = state) {
+    if (period !== 'morning' && period !== 'afternoon') return false;
     const dow = dateObj.getDay();
-    if (dow !== 0 && state?.clinicBlocks?.[personId]?.[`${dow}:${shiftId}`]) return true;
-    const adhoc = state?.adhocClinics?.[personId + '/' + dateKey(dateObj)];
-    return getAdhocClinicFlags(adhoc).includes(shiftId);
+    if (dow !== 0 && targetState?.clinicBlocks?.[personId]?.[`${dow}:${period}`]) return true;
+    const adhoc = targetState?.adhocClinics?.[personId + '/' + dateKey(dateObj)];
+    return getAdhocClinicFlags(adhoc).includes(period);
+  }
+  function hasClinicConflict(personId, dateObj, shiftId, targetState = state) {
+    const hasM = hasClinicTime(personId, dateObj, 'morning', targetState);
+    const hasA = hasClinicTime(personId, dateObj, 'afternoon', targetState);
+    if (!hasM && !hasA) return false;
+    if (shiftId === 'morning') return hasM;
+    if (shiftId === 'afternoon') return hasA;
+    if (shiftId === 'yuli' || shiftId === 'guanshan' || shiftId === 'guanshan_am') return hasM || hasA;
+    if (shiftId === 'clinic_am') return hasM;
+    if (shiftId === 'clinic_pm') return hasA;
+    return false;
   }
   const UNAVAIL_BRUSHES = [
     { value: 'morning', label: '🚫 不可排洗腎早班' },
@@ -1466,6 +1477,7 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
 
       const unavail = targetState.unavailable[spec.pid + '/' + dk];
       if (getUnavailFlags(unavail).includes('all')) return;
+      if (hasClinicConflict(spec.pid, d, spec.shiftId, targetState)) return;
 
       const key = spec.pid + '/' + dk;
       const curIds = Array.isArray(targetState.entries[key]) ? targetState.entries[key] : [];
@@ -1516,6 +1528,7 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
 
       const unavail = targetState.unavailable[pid + '/' + dk];
       if (getUnavailFlags(unavail).includes('all')) return;
+      if (hasClinicConflict(pid, d, 'yuli', targetState)) return;
 
       const key = pid + '/' + dk;
       const curIds = Array.isArray(targetState.entries[key]) ? targetState.entries[key] : [];
@@ -1823,11 +1836,11 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
               }
             }
 
-            // 4.5 Outpatient clinic time conflicts (門診時段不可排洗腎早/午班)
-            const clinicConflicts = dialysisList.filter(ds => hasClinicConflict(person.id, d, ds.id));
+            // 4.5 Outpatient clinic time conflicts (門診時段不可排洗腎早/午班、玉里/關山、診所早/中班)
+            const clinicConflicts = workShifts.filter(ws => hasClinicConflict(person.id, d, ws.id));
             if (clinicConflicts.length > 0) {
               const dNames = clinicConflicts.map(s => s.name).join('、');
-              const msg = `門診時間不可排洗腎班（${dNames}）`;
+              const msg = `門診時間不可排 ${dNames}`;
               addCellConflict(person.id, dk, msg);
               items.push({ type: 'hard', personId: person.id, personName: person.name, dateKey: dk, message: `${person.name} 於 ${dk} ${msg}` });
             }
@@ -3305,11 +3318,11 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
       w.textContent = `⛔ 提醒：${dupShifts.map(s => s.name).join('、')} 已有其他人排班（每個班只能 1 人）。`;
       body.append(w);
     }
-    const clinicHitShifts = dialysisWorkList.filter(s => hasClinicConflict(personId, dateObj, s.id));
+    const clinicHitShifts = workList.filter(s => hasClinicConflict(personId, dateObj, s.id));
     if (clinicHitShifts.length > 0) {
       const w = document.createElement('div');
       w.className = 'pop-warn';
-      w.textContent = `⛔ 門診衝突：此時段為 ${person.name} 的門診時間，不可排洗腎${clinicHitShifts.map(s => s.name).join('、')}。`;
+      w.textContent = `⛔ 門診衝突：此時段為 ${person.name} 的門診時間，不可排 ${clinicHitShifts.map(s => s.name).join('、')}。`;
       body.append(w);
     }
 
