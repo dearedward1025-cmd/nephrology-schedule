@@ -676,6 +676,7 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
         <button id="btn-clinic" type="button" class="subtle">🩺 門診時間設定</button>
         <button id="btn-unavail" type="button" class="subtle">📅 預約不可排班</button>
         <button id="btn-auto" class="primary" type="button">✨ 一鍵自動排班</button>
+        <button id="btn-clear-dialysis" class="subtle" type="button">清空洗腎班</button>
         <button id="btn-clear-period" class="subtle" type="button">清空本區間</button>
       </div>
     </div>
@@ -692,6 +693,14 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
       <div class="field">
         <label for="person-target-night">本區間晚班目標</label>
         <input id="person-target-night" name="targetNight" type="number" min="0" max="31" placeholder="1/3">
+      </div>
+      <div class="field">
+        <label for="person-target-hd">HD診目標</label>
+        <input id="person-target-hd" name="targetHd" type="number" min="0" max="31" placeholder="不限">
+      </div>
+      <div class="field">
+        <label for="person-target-special">特約診目標</label>
+        <input id="person-target-special" name="targetSpecial" type="number" min="0" max="31" placeholder="不限">
       </div>
       <div class="field">
         <label for="person-target-oncall">本區間值班目標</label>
@@ -957,6 +966,8 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
                 <th>人員</th>
                 <th class="center">洗腎班目標（早/午/晚）</th>
                 <th class="center">晚班目標（留白=1/3）</th>
+                <th class="center">HD診目標</th>
+                <th class="center">特約診目標</th>
                 <th class="center">腎科值班目標（24h）</th>
               </tr>
             </thead>
@@ -1012,12 +1023,18 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
     { id: 'clinic_pm', name: '診所中班', short: '診中', start: '12:30', end: '17:30', hours: 5, color: '#a7f3d0', textColor: '#065f46', isWork: true, category: 'support', minHeadcount: 0 }
   ];
 
+  const CLINIC_DUTY_DEFAULTS = () => [
+    { id: 'hd_clinic', name: 'HD診', short: 'HD', start: '08:30', end: '12:00', hours: 3.5, color: '#e0e7ff', textColor: '#3730a3', isWork: true, category: 'clinic_duty', minHeadcount: 1 },
+    { id: 'special_clinic', name: '特約診', short: '特約', start: '13:30', end: '17:00', hours: 3.5, color: '#fce7f3', textColor: '#9d174d', isWork: true, category: 'clinic_duty', minHeadcount: 1 }
+  ];
+
   const DEFAULT_SHIFTS = () => [
     { id: 'morning', name: '早班', short: '早', start: '08:00', end: '12:30', hours: 4.5, color: '#fff0cb', textColor: '#7a4f01', isWork: true, category: 'dialysis', minHeadcount: 1 },
     { id: 'afternoon', name: '午班', short: '午', start: '12:30', end: '17:30', hours: 5, color: '#d9f5ea', textColor: '#0e5b3f', isWork: true, category: 'dialysis', minHeadcount: 1 },
     { id: 'night', name: '晚班', short: '晚', start: '17:30', end: '22:30', hours: 5, color: '#e5eaff', textColor: '#263a8a', isWork: true, category: 'dialysis', minHeadcount: 1 },
     { id: 'oncall', name: '腎科值班', short: '值', start: '08:00', end: '08:00', hours: 24, color: '#ffe4e6', textColor: '#9f1239', isWork: true, category: 'oncall', minHeadcount: 1 },
     ...SUPPORT_DEFAULTS(),
+    ...CLINIC_DUTY_DEFAULTS(),
     { id: 'off', name: '休假', short: '休', start: '', end: '', hours: 0, color: '#f0e6f8', textColor: '#5c2d82', isWork: false, category: 'off', minHeadcount: 0 }
   ];
 
@@ -1140,11 +1157,14 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
   function isSupportShift(shift) {
     return Boolean(shift && shift.isWork && shift.category === 'support');
   }
+  function isSpecialClinicShift(shift) {
+    return Boolean(shift && shift.isWork && (shift.category === 'clinic_duty' || shift.id === 'hd_clinic' || shift.id === 'special_clinic'));
+  }
   function isYuliOrGuanshanShift(shift) {
     return Boolean(shift && (shift.id === 'yuli' || shift.id === 'guanshan' || shift.id === 'guanshan_am'));
   }
   function isDialysisShift(shift) {
-    return Boolean(shift && shift.isWork && !isOncallShift(shift) && !isSupportShift(shift));
+    return Boolean(shift && shift.isWork && !isOncallShift(shift) && !isSupportShift(shift) && !isSpecialClinicShift(shift));
   }
   function supportBlocksDialysis(supportShift, dialysisShift) {
     if (!isSupportShift(supportShift) || !isDialysisShift(dialysisShift)) return false;
@@ -1258,11 +1278,23 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
             color: s.color || '#eef3f8',
             textColor: s.textColor || contrastText(s.color || '#eef3f8'),
             isWork,
-            category: s.category || (!isWork ? 'off' : (hours >= 24 || s.id === 'oncall' ? 'oncall' : 'dialysis')),
+            category: s.category || (!isWork ? 'off' : (hours >= 24 || s.id === 'oncall' ? 'oncall' : (s.id === 'hd_clinic' || s.id === 'special_clinic' ? 'clinic_duty' : 'dialysis'))),
             minHeadcount: Math.max(0, parseInt(s.minHeadcount || 0, 10) || 0)
           };
         })
       : DEFAULT_SHIFTS();
+
+    // Ensure HD診 & 特約診 exist (and default minHeadcount = 1 for Mon-Sat) for existing saved states
+    CLINIC_DUTY_DEFAULTS().forEach(def => {
+      const existing = shifts.find(s => s.id === def.id);
+      if (!existing) {
+        const offIdx = shifts.findIndex(s => !s.isWork);
+        if (offIdx >= 0) shifts.splice(offIdx, 0, def);
+        else shifts.push(def);
+      } else if (!raw?.clinicDutyDailyDefaulted && existing.minHeadcount === 0) {
+        existing.minHeadcount = 1;
+      }
+    });
 
     const rules = {
       enforceRest: false,
@@ -1302,7 +1334,7 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
     const clinicBlocks = raw?.clinicBlocks && typeof raw.clinicBlocks === 'object'
       ? JSON.parse(JSON.stringify(raw.clinicBlocks))
       : DEFAULT_CLINIC_BLOCKS(people);
-    return { shifts, people, entries, rules, quotas, unavailable, yuliTemplate, guanshanTemplate, yuliInitializedMonths, guanshanInitializedMonths, clinicBlocks };
+    return { shifts, people, entries, rules, quotas, unavailable, yuliTemplate, guanshanTemplate, yuliInitializedMonths, guanshanInitializedMonths, clinicBlocks, clinicDutyDailyDefaulted: true };
   }
 
   function ensureYuliForDates(dates) {
@@ -1639,6 +1671,8 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
     return {
       dialysis: parseQuotaValue(q?.dialysis),
       night: parseQuotaValue(q?.night),
+      hd: parseQuotaValue(q?.hd),
+      special: parseQuotaValue(q?.special),
       oncall: parseQuotaValue(q?.oncall)
     };
   }
@@ -1683,6 +1717,7 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
           if (periodKeySet.has(dk)) {
             const dialysisList = workShifts.filter(isDialysisShift);
             const supportList = workShifts.filter(isSupportShift);
+            const specialClinicList = workShifts.filter(isSpecialClinicShift);
             const oncallList = workShifts.filter(isOncallShift);
             const unavail = state.unavailable[person.id + '/' + dk];
 
@@ -1723,6 +1758,21 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
             if (hasConflictingSupport(supportList)) {
               const sNames = supportList.map(s => s.name).join('、');
               const msg = `支援班（${sNames}）不可同日同時排班`;
+              addCellConflict(person.id, dk, msg);
+              items.push({ type: 'hard', personId: person.id, personName: person.name, dateKey: dk, message: `${person.name} 於 ${dk} ${msg}` });
+            }
+
+            // 3.6 HD診／特約診 cannot coexist with support shifts or with each other on the same day
+            if (specialClinicList.length > 0 && supportList.length > 0) {
+              const scNames = specialClinicList.map(s => s.name).join('、');
+              const sNames = supportList.map(s => s.name).join('、');
+              const msg = `有支援班（${sNames}）當日不可兼排 ${scNames}`;
+              addCellConflict(person.id, dk, msg);
+              items.push({ type: 'hard', personId: person.id, personName: person.name, dateKey: dk, message: `${person.name} 於 ${dk} ${msg}` });
+            }
+            if (specialClinicList.length > 1) {
+              const scNames = specialClinicList.map(s => s.name).join('、');
+              const msg = `同日不可兼排 ${scNames}（HD診與特約診須為不同人）`;
               addCellConflict(person.id, dk, msg);
               items.push({ type: 'hard', personId: person.id, personName: person.name, dateKey: dk, message: `${person.name} 於 ${dk} ${msg}` });
             }
@@ -1878,8 +1928,9 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
 
     // Prioritize: 24h oncall -> support shifts, then assign dialysis shifts proportionally per day
     const nonDialysisWorkShifts = workShifts
-      .filter(s => !isDialysisShift(s))
+      .filter(s => !isDialysisShift(s) && !isSpecialClinicShift(s))
       .sort((a, b) => (isOncallShift(a) ? 0 : 1) - (isOncallShift(b) ? 0 : 1));
+    const specialClinicWorkShifts = workShifts.filter(isSpecialClinicShift);
     const dialysisShifts = workShifts.filter(isDialysisShift);
     const totalDialysisDailyWeight = dialysisShifts.reduce(
       (sum, s) => sum + Math.max(0, Number(headcounts[s.id] ?? s.minHeadcount ?? 0)),
@@ -1890,6 +1941,7 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
       const oncall = isOncallShift(shift);
       const support = isSupportShift(shift);
       const dialysis = isDialysisShift(shift);
+      const specialClinic = isSpecialClinicShift(shift);
       const curShifts = getCellShifts(p.id + '/' + dk, sMap);
       const curWorkShifts = curShifts.filter(s => s.isWork);
 
@@ -1899,11 +1951,12 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
 
       if (!allowStackingToday && curWorkShifts.length > 0) return false;
       if (allowStackingToday && curWorkShifts.length > 0) {
-        // Yuli/Guanshan may combine with dialysis night shift; dialysis shifts (早/午/晚) may stack on the same day; never combine oncall + support or conflicting support shifts
+        // Yuli/Guanshan may combine with dialysis night shift; dialysis shifts (早/午/晚) may stack on the same day; HD/特約 may combine with dialysis/oncall but not support
         if (dialysis && curWorkShifts.some(ss => supportBlocksDialysis(ss, shift))) return false;
         if (support && curWorkShifts.some(ds => supportBlocksDialysis(shift, ds))) return false;
-        if (support && (curWorkShifts.some(s => supportShiftsConflict(shift, s)) || curWorkShifts.some(isOncallShift))) return false;
+        if (support && (curWorkShifts.some(s => supportShiftsConflict(shift, s)) || curWorkShifts.some(isOncallShift) || curWorkShifts.some(isSpecialClinicShift))) return false;
         if (oncall && curWorkShifts.some(isSupportShift)) return false;
+        if (specialClinic && (curWorkShifts.some(isSupportShift) || curWorkShifts.some(isSpecialClinicShift))) return false;
       }
 
       const unavail = state.unavailable[p.id + '/' + dk];
@@ -1912,16 +1965,23 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
 
       if (!support) {
         const quota = getPersonQuota(p.id, qKey);
-        const target = oncall ? quota.oncall : quota.dialysis;
-        const cur = oncall ? oncallCount.get(p.id) : dialysisCount.get(p.id);
-        if (target !== null && cur >= target) return false;
-        if (shift.id === 'night' && quota.night !== null && (specificShiftCount.get(p.id)?.night || 0) >= quota.night) {
-          return false;
-        }
-        if (dialysis && shift.id !== 'night' && quota.night !== null && quota.dialysis !== null) {
-          const curNight = specificShiftCount.get(p.id)?.night || 0;
-          const remNightReserve = Math.max(0, quota.night - curNight);
-          if (cur + remNightReserve >= quota.dialysis) return false;
+        if (specialClinic) {
+          const field = shift.id === 'hd_clinic' ? 'hd' : (shift.id === 'special_clinic' ? 'special' : null);
+          if (field && quota[field] !== null && (specificShiftCount.get(p.id)?.[shift.id] || 0) >= quota[field]) {
+            return false;
+          }
+        } else {
+          const target = oncall ? quota.oncall : quota.dialysis;
+          const cur = oncall ? oncallCount.get(p.id) : dialysisCount.get(p.id);
+          if (target !== null && cur >= target) return false;
+          if (shift.id === 'night' && quota.night !== null && (specificShiftCount.get(p.id)?.night || 0) >= quota.night) {
+            return false;
+          }
+          if (dialysis && shift.id !== 'night' && quota.night !== null && quota.dialysis !== null) {
+            const curNight = specificShiftCount.get(p.id)?.night || 0;
+            const remNightReserve = Math.max(0, quota.night - curNight);
+            if (cur + remNightReserve >= quota.dialysis) return false;
+          }
         }
       }
 
@@ -1986,6 +2046,19 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
     const isOncallOnDate = (personId, dk) =>
       getCellShifts(personId + '/' + dk, sMap).some(isOncallShift);
 
+    const nearestShiftGap = (personId, dk, predicate) => {
+      const targetTime = parseDateKey(dk).getTime();
+      let minGap = 999;
+      periodDates.forEach(pd => {
+        const pdk = dateKey(pd);
+        if (getCellShifts(personId + '/' + pdk, sMap).some(predicate)) {
+          const gap = Math.round(Math.abs(pd.getTime() - targetTime) / 86400000);
+          if (gap < minGap) minGap = gap;
+        }
+      });
+      return minGap;
+    };
+
     const nightShiftObj = activeDialysisShifts.find(ds => ds.id === 'night');
     const nightWeight = nightShiftObj ? Math.max(0, Number(headcounts.night ?? nightShiftObj.minHeadcount ?? 0)) : 0;
     const nightProp = totalDialysisDailyWeight > 0 && nightWeight > 0 ? nightWeight / totalDialysisDailyWeight : 1 / 3;
@@ -2010,8 +2083,9 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
       const hasNeed = q.dialysis !== null && ca < q.dialysis ? 0 : 1;
       const ratio = q.dialysis !== null && q.dialysis > 0 ? ca / q.dialysis : ca / 100;
       const tot = dialysisCount.get(p.id) + oncallCount.get(p.id) + supportCount.get(p.id);
+      const gapBonus = -Math.min(10, nearestShiftGap(p.id, dk, isDialysisShift)) * 1.5;
       const workPenalty = preferNightWithOncall ? -5000 : todayWork * 10000;
-      return workPenalty + nightTargetBoost + hasNeed * 1000 + ratio * 100 + ca * 2 + tot * 0.1;
+      return workPenalty + nightTargetBoost + hasNeed * 1000 + ratio * 100 + ca * 2 + gapBonus + tot * 0.1;
     };
 
     let assigned = 0;
@@ -2658,6 +2732,281 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
       }
     }
 
+    // Pass 2.5: Fill any remaining unfilled dialysis slots by transferring a shift from a donor who can cover the missing day to someone with remaining dialysis quota
+    for (let fPass = 0; fPass < 20; fPass++) {
+      let filledOne = false;
+      for (const dMiss of periodDates) {
+        if (dMiss.getDay() === 0) continue;
+        const dkMiss = dateKey(dMiss);
+        const prevDkMiss = dateKey(addDays(dMiss, -1));
+        const nextDkMiss = dateKey(addDays(dMiss, 1));
+
+        for (const sMiss of dialysisShifts) {
+          const target = Math.min(1, Math.max(0, Number(headcounts[sMiss.id] ?? sMiss.minHeadcount ?? 0)));
+          const cur = state.people.filter(p => getCellShiftIds(p.id + '/' + dkMiss).includes(sMiss.id)).length;
+          if (cur >= target) continue;
+
+          // Find someone with remaining dialysis quota (or unlimited) who can either take sMiss directly or via a 1-hop donor transfer
+          const needers = state.people.filter(p => {
+            const q = getPersonQuota(p.id, qKey);
+            if (q.dialysis !== null && dialysisCount.get(p.id) >= q.dialysis) return false;
+            if (sMiss.id === 'night' && q.night !== null && (specificShiftCount.get(p.id)?.night || 0) >= q.night) return false;
+            return true;
+          });
+
+          for (const pNeed of needers) {
+            // Try direct placement first (with stacking allowed if allowCombo)
+            if (canTakeShift(pNeed, sMiss, dMiss, dkMiss, prevDkMiss, nextDkMiss, allowCombo)) {
+              const k = pNeed.id + '/' + dkMiss;
+              state.entries[k] = [...getCellShiftIds(k).filter(id => sMap.get(id)?.isWork), sMiss.id];
+              const sc = specificShiftCount.get(pNeed.id);
+              sc[sMiss.id] = (sc[sMiss.id] || 0) + 1;
+              dialysisCount.set(pNeed.id, dialysisCount.get(pNeed.id) + 1);
+              assigned++;
+              unfulfilled = Math.max(0, unfulfilled - 1);
+              filledOne = true;
+              break;
+            }
+
+            // Try 1-hop transfer: pDonor takes sMiss on dkMiss; pNeed takes sDonor (prefer same shift id) on dDonor
+            let transferred = false;
+            const tryModes = [
+              { sameShiftOnly: true, comboOnDonorDay: false },
+              { sameShiftOnly: true, comboOnDonorDay: allowCombo },
+              { sameShiftOnly: false, comboOnDonorDay: allowCombo }
+            ];
+            for (const { sameShiftOnly, comboOnDonorDay } of tryModes) {
+              for (const pDonor of state.people) {
+                if (pDonor.id === pNeed.id) continue;
+                // Check if pDonor can take sMiss on dkMiss (ignoring quota since pDonor will give up 1 shift on dDonor)
+                const dAll = getCellShifts(pDonor.id + '/' + dkMiss, sMap);
+                const dWork = dAll.filter(s => s.isWork);
+                if (dAll.some(s => !s.isWork || s.id === sMiss.id)) continue;
+                if (!allowCombo && dWork.length > 0) continue;
+                if (dWork.some(ss => supportBlocksDialysis(ss, sMiss))) continue;
+                if (unavailBlocksShift(state.unavailable[pDonor.id + '/' + dkMiss], sMiss)) continue;
+                if (hasClinicConflict(pDonor.id, dMiss, sMiss.id)) continue;
+
+                const qDonor = getPersonQuota(pDonor.id, qKey);
+                const qNeed = getPersonQuota(pNeed.id, qKey);
+
+                for (const dDonor of periodDates) {
+                  if (dDonor.getDay() === 0) continue;
+                  const dkDonor = dateKey(dDonor);
+                  if (dkDonor === dkMiss) continue;
+                  const donorKey = pDonor.id + '/' + dkDonor;
+                  if (lockedDialysis.has(donorKey)) continue;
+                  const donorDialysis = getCellShifts(donorKey, sMap).filter(isDialysisShift);
+                  if (donorDialysis.length === 0) continue;
+
+                  for (const sDonor of donorDialysis) {
+                    if (sameShiftOnly && sDonor.id !== sMiss.id) continue;
+                    if (!sameShiftOnly && (sDonor.id === 'night' || sMiss.id === 'night')) continue; // preserve night counts
+                    if (!sameShiftOnly && qDonor.night !== null && sMiss.id === 'night') continue;
+                    if (sDonor.id === 'night' && qNeed.night !== null && (specificShiftCount.get(pNeed.id)?.night || 0) >= qNeed.night) continue;
+
+                    const needAll = getCellShifts(pNeed.id + '/' + dkDonor, sMap);
+                    const needWork = needAll.filter(s => s.isWork);
+                    if (needAll.some(s => !s.isWork || s.id === sDonor.id)) continue;
+                    if (!comboOnDonorDay && needWork.length > 0) continue;
+                    if (needWork.some(ss => supportBlocksDialysis(ss, sDonor))) continue;
+                    if (unavailBlocksShift(state.unavailable[pNeed.id + '/' + dkDonor], sDonor)) continue;
+                    if (hasClinicConflict(pNeed.id, dDonor, sDonor.id)) continue;
+
+                    // Perform transfer: pDonor loses sDonor on dkDonor, gains sMiss on dkMiss; pNeed gains sDonor on dkDonor
+                    const remDonor = getCellShiftIds(donorKey).filter(id => id !== sDonor.id);
+                    if (remDonor.length > 0) state.entries[donorKey] = remDonor;
+                    else delete state.entries[donorKey];
+                    const scDonor = specificShiftCount.get(pDonor.id);
+                    scDonor[sDonor.id] = Math.max(0, (scDonor[sDonor.id] || 0) - 1);
+
+                    const missKey = pDonor.id + '/' + dkMiss;
+                    state.entries[missKey] = [...getCellShiftIds(missKey).filter(id => sMap.get(id)?.isWork), sMiss.id];
+                    scDonor[sMiss.id] = (scDonor[sMiss.id] || 0) + 1;
+
+                    const needKey = pNeed.id + '/' + dkDonor;
+                    state.entries[needKey] = [...getCellShiftIds(needKey).filter(id => sMap.get(id)?.isWork), sDonor.id];
+                    const scNeed = specificShiftCount.get(pNeed.id);
+                    scNeed[sDonor.id] = (scNeed[sDonor.id] || 0) + 1;
+                    dialysisCount.set(pNeed.id, dialysisCount.get(pNeed.id) + 1);
+
+                    assigned++;
+                    unfulfilled = Math.max(0, unfulfilled - 1);
+                    filledOne = true;
+                    transferred = true;
+                    break;
+                  }
+                  if (transferred) break;
+                }
+                if (transferred) break;
+              }
+              if (transferred) break;
+            }
+            if (transferred) break;
+          }
+        }
+      }
+      if (!filledOne) break;
+    }
+
+    // Step 3: Schedule HD診 & 特約診 (Mon-Sat daily 1 person; forbidden on support shift days, allowed on dialysis/clinic/oncall days)
+    if (specialClinicWorkShifts.length > 0) {
+      const monSatDates = periodDates.filter(d => d.getDay() !== 0);
+      specialClinicWorkShifts.forEach(scShift => {
+        const qField = scShift.id === 'hd_clinic' ? 'hd' : (scShift.id === 'special_clinic' ? 'special' : null);
+        const dailyTarget = Math.min(1, Math.max(0, Number(headcounts[scShift.id] ?? scShift.minHeadcount ?? 1)));
+        const quotaSum = qField
+          ? state.people.reduce((sum, p) => {
+              const v = getPersonQuota(p.id, qKey)[qField];
+              return sum + (v !== null ? v : 0);
+            }, 0)
+          : 0;
+        const alreadyCount = monSatDates.filter(d =>
+          state.people.some(p => getCellShiftIds(p.id + '/' + dateKey(d)).includes(scShift.id))
+        ).length;
+        const desiredTotal = Math.min(monSatDates.length, Math.max(dailyTarget * monSatDates.length, quotaSum));
+        let remaining = Math.max(0, desiredTotal - alreadyCount);
+
+        const openDates = monSatDates.filter(d => {
+          const dk = dateKey(d);
+          return !state.people.some(p => getCellShiftIds(p.id + '/' + dk).includes(scShift.id));
+        });
+
+        const availDaysCount = (person, dateList) =>
+          dateList.filter(d => {
+            const dk = dateKey(d);
+            return canTakeShift(person, scShift, d, dk, dateKey(addDays(d, -1)), dateKey(addDays(d, 1)), true);
+          }).length;
+
+        const pickDatesToFill = () => {
+          if (remaining <= 0 || openDates.length === 0) return [];
+          if (remaining >= openDates.length) return [...openDates];
+          if (scShift.id === 'special_clinic') return openDates.slice(0, remaining);
+          const step = openDates.length / remaining;
+          const picked = [];
+          const usedIdx = new Set();
+          for (let i = 0; i < remaining; i++) {
+            let idx = Math.min(openDates.length - 1, Math.floor(i * step));
+            while (usedIdx.has(idx) && idx + 1 < openDates.length) idx++;
+            if (!usedIdx.has(idx)) {
+              usedIdx.add(idx);
+              picked.push(openDates[idx]);
+            }
+          }
+          return picked;
+        };
+
+        const datesToFill = pickDatesToFill();
+        let activeHolderId = null;
+
+        datesToFill.forEach((d, idx) => {
+          const dk = dateKey(d);
+          const prevDk = dateKey(addDays(d, -1));
+          const nextDk = dateKey(addDays(d, 1));
+          const eligible = state.people.filter(p => canTakeShift(p, scShift, d, dk, prevDk, nextDk, true));
+          if (eligible.length === 0) {
+            unfulfilled++;
+            return;
+          }
+          const futureDates = datesToFill.slice(idx);
+          eligible.sort((a, b) => {
+            const cntA = specificShiftCount.get(a.id)?.[scShift.id] || 0;
+            const cntB = specificShiftCount.get(b.id)?.[scShift.id] || 0;
+            const qa = qField ? getPersonQuota(a.id, qKey)[qField] : null;
+            const qb = qField ? getPersonQuota(b.id, qKey)[qField] : null;
+            const needA = qa !== null && cntA < qa ? 1 : 0;
+            const needB = qb !== null && cntB < qb ? 1 : 0;
+            if (needA !== needB) return needB - needA;
+
+            if (scShift.id === 'special_clinic') {
+              // Contiguous blocks for 特約診, but prioritize tightest slack among those who still need quota
+              const activeA = a.id === activeHolderId && needA ? 1 : 0;
+              const activeB = b.id === activeHolderId && needB ? 1 : 0;
+              if (activeA !== activeB) return activeB - activeA;
+              if (needA && needB) {
+                const slackA = availDaysCount(a, futureDates) - (qa - cntA);
+                const slackB = availDaysCount(b, futureDates) - (qb - cntB);
+                if (slackA !== slackB) return slackA - slackB;
+              }
+              const prevA = getCellShiftIds(a.id + '/' + prevDk).includes(scShift.id) ? 1 : 0;
+              const prevB = getCellShiftIds(b.id + '/' + prevDk).includes(scShift.id) ? 1 : 0;
+              if (prevA !== prevB) return prevB - prevA;
+            } else {
+              // Evenly spread HD診; prioritize tightest slack among those who still need quota
+              if (needA && needB) {
+                const slackA = availDaysCount(a, futureDates) - (qa - cntA);
+                const slackB = availDaysCount(b, futureDates) - (qb - cntB);
+                if (slackA !== slackB) return slackA - slackB;
+              }
+              const gapA = nearestShiftGap(a.id, dk, s => s.id === scShift.id);
+              const gapB = nearestShiftGap(b.id, dk, s => s.id === scShift.id);
+              if (gapA !== gapB) return gapB - gapA;
+            }
+
+            if (cntA !== cntB) return cntA - cntB;
+            const scTodayA = getCellShifts(a.id + '/' + dk, sMap).filter(isSpecialClinicShift).length;
+            const scTodayB = getCellShifts(b.id + '/' + dk, sMap).filter(isSpecialClinicShift).length;
+            if (scTodayA !== scTodayB) return scTodayA - scTodayB;
+            const totA = dialysisCount.get(a.id) + oncallCount.get(a.id) + supportCount.get(a.id);
+            const totB = dialysisCount.get(b.id) + oncallCount.get(b.id) + supportCount.get(b.id);
+            return totA - totB;
+          });
+          const chosen = eligible[0];
+          const key = chosen.id + '/' + dk;
+          state.entries[key] = [...getCellShiftIds(key).filter(id => sMap.get(id)?.isWork), scShift.id];
+          const sc = specificShiftCount.get(chosen.id);
+          sc[scShift.id] = (sc[scShift.id] || 0) + 1;
+          activeHolderId = chosen.id;
+          assigned++;
+        });
+
+        // Rebalance pass: guarantee any unmet HD/特約 quota is satisfied by transferring from unlimited/over-quota donors
+        if (qField) {
+          for (let pass = 0; pass < 30; pass++) {
+            let fixed = false;
+            for (const pNeed of state.people) {
+              const target = getPersonQuota(pNeed.id, qKey)[qField];
+              const curNeed = specificShiftCount.get(pNeed.id)?.[scShift.id] || 0;
+              if (target === null || curNeed >= target) continue;
+
+              for (const d of monSatDates) {
+                const dk = dateKey(d);
+                const prevDk = dateKey(addDays(d, -1));
+                const nextDk = dateKey(addDays(d, 1));
+                const donor = state.people.find(p => p.id !== pNeed.id && getCellShiftIds(p.id + '/' + dk).includes(scShift.id));
+                if (!donor) continue;
+                const donorTarget = getPersonQuota(donor.id, qKey)[qField];
+                const donorCur = specificShiftCount.get(donor.id)?.[scShift.id] || 0;
+                if (donorTarget !== null && donorCur <= donorTarget) continue;
+
+                // Temporarily test if pNeed can take scShift on dk (ignoring that donor currently holds it)
+                const needWork = getCellShifts(pNeed.id + '/' + dk, sMap).filter(s => s.isWork);
+                const needAll = getCellShifts(pNeed.id + '/' + dk, sMap);
+                if (needAll.some(s => !s.isWork || s.id === scShift.id)) continue;
+                if (needWork.some(ss => isSupportShift(ss) || isSpecialClinicShift(ss))) continue;
+                if (unavailBlocksShift(state.unavailable[pNeed.id + '/' + dk], scShift)) continue;
+
+                // Transfer from donor to pNeed
+                const donorKey = donor.id + '/' + dk;
+                const remDonor = getCellShiftIds(donorKey).filter(id => id !== scShift.id);
+                if (remDonor.length > 0) state.entries[donorKey] = remDonor;
+                else delete state.entries[donorKey];
+                specificShiftCount.get(donor.id)[scShift.id] = donorCur - 1;
+
+                const needKey = pNeed.id + '/' + dk;
+                state.entries[needKey] = [...getCellShiftIds(needKey).filter(id => sMap.get(id)?.isWork), scShift.id];
+                specificShiftCount.get(pNeed.id)[scShift.id] = curNeed + 1;
+                fixed = true;
+                break;
+              }
+              if (fixed) break;
+            }
+            if (!fixed) break;
+          }
+        }
+      });
+    }
+
     return { assigned, unfulfilled };
   }
 
@@ -2667,10 +3016,14 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
     const allDays = periodDates.length;
     const dialysisDaily = state.shifts.filter(isDialysisShift).reduce((s, x) => s + (x.minHeadcount || 0), 0);
     const nightDaily = Math.min(1, Math.max(0, state.shifts.find(s => s.id === 'night')?.minHeadcount || 0));
+    const hdDaily = Math.min(1, Math.max(0, state.shifts.find(s => s.id === 'hd_clinic')?.minHeadcount || 0));
+    const specialDaily = Math.min(1, Math.max(0, state.shifts.find(s => s.id === 'special_clinic')?.minHeadcount || 0));
     const oncallDaily = state.shifts.filter(isOncallShift).reduce((s, x) => s + (x.minHeadcount || 0), 0);
     return {
       dialysisDemand: dialysisDaily * nonSundayDays,
       nightDemand: nightDaily * nonSundayDays,
+      hdDemand: hdDaily * nonSundayDays,
+      specialDemand: specialDaily * nonSundayDays,
       oncallDemand: oncallDaily * allDays,
       nonSundayDays
     };
@@ -2678,12 +3031,16 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
 
   function updateQuotaSummaryBar(periodDates) {
     const qKey = currentQuotaKey();
-    const { dialysisDemand, nightDemand, oncallDemand, nonSundayDays } = computePeriodDemand(periodDates);
+    const { dialysisDemand, nightDemand, hdDemand, specialDemand, oncallDemand, nonSundayDays } = computePeriodDemand(periodDates);
     let sumD = 0;
     let sumN = 0;
+    let sumHd = 0;
+    let sumSp = 0;
     let sumO = 0;
     let hasUnlimD = false;
     let hasUnlimN = false;
+    let hasUnlimHd = false;
+    let hasUnlimSp = false;
     let hasUnlimO = false;
     const overNightNames = [];
 
@@ -2693,6 +3050,10 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
       else sumD += q.dialysis;
       if (q.night === null) hasUnlimN = true;
       else sumN += q.night;
+      if (q.hd === null) hasUnlimHd = true;
+      else sumHd += q.hd;
+      if (q.special === null) hasUnlimSp = true;
+      else sumSp += q.special;
       if (q.oncall === null) hasUnlimO = true;
       else sumO += q.oncall;
       if (q.night !== null && q.dialysis !== null && q.night > q.dialysis) {
@@ -2702,14 +3063,18 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
 
     const dLabel = `洗腎班目標合計：<strong>${sumD}</strong>${hasUnlimD ? '+' : ''} / 總需求 <strong>${dialysisDemand}</strong> 班（週日停開，共 ${nonSundayDays} 開診日）`;
     const nLabel = `晚班目標合計：<strong>${sumN}</strong>${hasUnlimN ? '+' : ''} / 總需求 <strong>${nightDemand}</strong> 班`;
+    const hdLabel = `HD診目標合計：<strong>${sumHd}</strong>${hasUnlimHd ? '+' : ''} / 總需求 <strong>${hdDemand}</strong> 班`;
+    const spLabel = `特約診目標合計：<strong>${sumSp}</strong>${hasUnlimSp ? '+' : ''} / 總需求 <strong>${specialDemand}</strong> 班`;
     const oLabel = `腎科值班目標合計：<strong>${sumO}</strong>${hasUnlimO ? '+' : ''} / 總需求 <strong>${oncallDemand}</strong> 班`;
     const warnParts = [];
     if (overNightNames.length > 0) warnParts.push(`${overNightNames.join('、')} 的晚班目標大於洗腎總目標`);
-    if (!hasUnlimN && sumN < nightDemand) warnParts.push(`晚班目標合計（${sumN}）小於總需求（${nightDemand}），將有晚班無法排入`);
+    if (!hasUnlimN && sumN < nightDemand) warnParts.push(`晚班目標合計（${sumN}）小於總需求（${nightDemand}）`);
+    if (!hasUnlimHd && sumHd < hdDemand) warnParts.push(`HD診目標合計（${sumHd}）小於總需求（${hdDemand}）`);
+    if (!hasUnlimSp && sumSp < specialDemand) warnParts.push(`特約診目標合計（${sumSp}）小於總需求（${specialDemand}）`);
     const warnHtml = warnParts.length > 0
       ? `<span style="color:var(--danger);font-weight:700;flex-basis:100%">⚠ ${escapeHtml(warnParts.join('；'))}</span>`
       : '';
-    byId('quota-summary-bar').innerHTML = `<span>${dLabel}</span><span>${nLabel}</span><span>${oLabel}</span>${warnHtml}`;
+    byId('quota-summary-bar').innerHTML = `<span>${dLabel}</span><span>${nLabel}</span><span>${hdLabel}</span><span>${spLabel}</span><span>${oLabel}</span>${warnHtml}`;
   }
 
   // --- Cell Multi-Shift Picker Popover ---
@@ -2758,7 +3123,8 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
     const groups = [
       { title: isSunday ? '洗腎班（週日停開）' : '洗腎班（早／午／晚）', items: state.shifts.filter(isDialysisShift) },
       { title: '腎臟科 24h 值班', items: state.shifts.filter(isOncallShift) },
-      { title: '支援班（玉里／關山可兼洗腎晚班）', items: state.shifts.filter(isSupportShift) }
+      { title: '支援班（玉里／關山可兼洗腎晚班）', items: state.shifts.filter(isSupportShift) },
+      { title: 'HD診／特約診（有支援班時不可排）', items: state.shifts.filter(isSpecialClinicShift) }
     ];
 
     groups.forEach(g => {
@@ -2789,9 +3155,22 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
     const workList = curShifts.filter(s => s.isWork);
     const supportWorkList = workList.filter(isSupportShift);
     const dialysisWorkList = workList.filter(isDialysisShift);
+    const specialClinicWorkList = workList.filter(isSpecialClinicShift);
     const hasSupport = supportWorkList.length > 0;
     const hasDialysis = dialysisWorkList.length > 0;
     const hasOncall = workList.some(isOncallShift);
+    if (specialClinicWorkList.length > 0 && hasSupport) {
+      const w = document.createElement('div');
+      w.className = 'pop-warn';
+      w.textContent = '⛔ 有支援班（玉里／關山／診所）當日不可排 HD診／特約診。';
+      body.append(w);
+    }
+    if (specialClinicWorkList.length > 1) {
+      const w = document.createElement('div');
+      w.className = 'pop-warn';
+      w.textContent = '⛔ HD診與特約診不可同日排給同一人。';
+      body.append(w);
+    }
     if (hasOncall && hasSupport) {
       const w = document.createElement('div');
       w.className = 'pop-warn';
@@ -3098,7 +3477,7 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
             totalHours += s.hours;
             if (isOncallShift(s)) oncallCnt++;
             else if (isSupportShift(s)) supportCnt++;
-            else dialysisCnt++;
+            else if (isDialysisShift(s)) dialysisCnt++;
           } else {
             offDays++;
           }
@@ -3238,7 +3617,7 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
       if (isSunday) td.classList.add('sunday-cell');
 
       workShifts.forEach(s => {
-        if (isSunday && isDialysisShift(s)) return; // No dialysis on Sunday
+        if (isSunday && (isDialysisShift(s) || isSupportShift(s) || isSpecialClinicShift(s))) return; // Closed on Sunday
         const count = state.people.filter(p => getCellShiftIds(p.id + '/' + dk).includes(s.id)).length;
         if (s.minHeadcount === 0 && count === 0) return; // Hide optional 0/0 support lines unless scheduled
         const line = document.createElement('span');
@@ -3270,6 +3649,8 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
       `<th>人員</th>` +
       `<th class="center">洗腎目標</th>` +
       `<th class="center">晚班目標</th>` +
+      `<th class="center">HD目標</th>` +
+      `<th class="center">特約目標</th>` +
       `<th class="center">值班目標</th>` +
       state.shifts.map(s => `<th class="num" title="${escapeHtml(s.name)}">${escapeHtml(s.short)}</th>`).join('');
     byId('stats-head').replaceChildren(sHeadRow);
@@ -3334,6 +3715,39 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
       nInput.addEventListener('change', () => render());
       nTd.append(nInput, nBadge);
       tr.append(nTd);
+
+      [
+        { field: 'hd', shiftId: 'hd_clinic', label: 'HD診目標' },
+        { field: 'special', shiftId: 'special_clinic', label: '特約診目標' }
+      ].forEach(({ field, shiftId, label }) => {
+        const cnt = shiftCounts[shiftId] || 0;
+        const td = document.createElement('td');
+        td.className = 'center';
+        const inp = document.createElement('input');
+        inp.type = 'number';
+        inp.min = '0';
+        inp.max = '31';
+        inp.className = 'quota-input';
+        inp.placeholder = '不限';
+        inp.value = quota[field] !== null ? quota[field] : '';
+        inp.setAttribute('aria-label', `${person.name} ${label}`);
+
+        const badge = document.createElement('span');
+        badge.className = 'quota-status ' + (quota[field] === null ? '' : (cnt === quota[field] ? 'quota-ok' : 'quota-diff'));
+        badge.textContent = quota[field] !== null ? (cnt === quota[field] ? '✓' : `${cnt}/${quota[field]}`) : '';
+
+        inp.addEventListener('input', () => {
+          setPersonQuota(person.id, field, inp.value, qKey);
+          const curQ = getPersonQuota(person.id, qKey);
+          badge.className = 'quota-status ' + (curQ[field] === null ? '' : (cnt === curQ[field] ? 'quota-ok' : 'quota-diff'));
+          badge.textContent = curQ[field] !== null ? (cnt === curQ[field] ? '✓' : `${cnt}/${curQ[field]}`) : '';
+          updateQuotaSummaryBar(periodDates);
+          saveState(`已更新 ${person.name} ${label}`);
+        });
+        inp.addEventListener('change', () => render());
+        td.append(inp, badge);
+        tr.append(td);
+      });
 
       const oTd = document.createElement('td');
       oTd.className = 'center';
@@ -3412,7 +3826,7 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
         const td = document.createElement('td');
         const assignedPeople = state.people.filter(p => getCellShiftIds(p.id + '/' + dk).includes(s.id));
 
-        if (isSunday && (isDialysisShift(s) || isSupportShift(s)) && assignedPeople.length === 0) {
+        if (isSunday && (isDialysisShift(s) || isSupportShift(s) || isSpecialClinicShift(s)) && assignedPeople.length === 0) {
           const span = document.createElement('span');
           span.className = 'summary-none';
           span.textContent = '停開';
@@ -3429,7 +3843,7 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
             wrap.append(pill);
           });
           td.append(wrap);
-        } else if ((s.minHeadcount || 0) > 0 && !(isSunday && (isDialysisShift(s) || isSupportShift(s)))) {
+        } else if ((s.minHeadcount || 0) > 0 && !(isSunday && (isDialysisShift(s) || isSupportShift(s) || isSpecialClinicShift(s)))) {
           const span = document.createElement('span');
           span.className = 'summary-missing';
           span.textContent = '未排';
@@ -3477,6 +3891,8 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
     const nameInput = byId('person-name');
     const tdInput = byId('person-target-dialysis');
     const tnInput = byId('person-target-night');
+    const thdInput = byId('person-target-hd');
+    const tspInput = byId('person-target-special');
     const toInput = byId('person-target-oncall');
     const name = nameInput.value.trim();
     if (!name) {
@@ -3497,10 +3913,14 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
     const qKey = currentQuotaKey();
     setPersonQuota(newPerson.id, 'dialysis', tdInput.value, qKey);
     setPersonQuota(newPerson.id, 'night', tnInput.value, qKey);
+    setPersonQuota(newPerson.id, 'hd', thdInput.value, qKey);
+    setPersonQuota(newPerson.id, 'special', tspInput.value, qKey);
     setPersonQuota(newPerson.id, 'oncall', toInput.value, qKey);
     nameInput.value = '';
     tdInput.value = '';
     tnInput.value = '';
+    thdInput.value = '';
+    tspInput.value = '';
     toInput.value = '';
     saveState(`已加入人員「${name}」`);
     render();
@@ -3973,8 +4393,9 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
       typeSel.add(new Option('洗腎班', 'dialysis'));
       typeSel.add(new Option('24h值班', 'oncall'));
       typeSel.add(new Option('支援班', 'support'));
+      typeSel.add(new Option('HD/特約診', 'clinic_duty'));
       typeSel.add(new Option('休假', 'off'));
-      typeSel.value = s.isWork ? (s.category === 'oncall' ? 'oncall' : s.category === 'support' ? 'support' : 'dialysis') : 'off';
+      typeSel.value = s.isWork ? (s.category === 'oncall' ? 'oncall' : s.category === 'support' ? 'support' : s.category === 'clinic_duty' ? 'clinic_duty' : 'dialysis') : 'off';
 
       const startIn = document.createElement('input');
       startIn.type = 'time';
@@ -4109,6 +4530,8 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
       tr.innerHTML = `<td><strong>${escapeHtml(p.name)}</strong></td>
         <td class="center"><input type="number" min="0" max="62" class="quota-input" data-aq-person="${escapeHtml(p.id)}" data-aq-field="dialysis" placeholder="不限" value="${q.dialysis !== null ? q.dialysis : ''}"></td>
         <td class="center"><input type="number" min="0" max="31" class="quota-input" data-aq-person="${escapeHtml(p.id)}" data-aq-field="night" placeholder="1/3" value="${q.night !== null ? q.night : ''}"></td>
+        <td class="center"><input type="number" min="0" max="31" class="quota-input" data-aq-person="${escapeHtml(p.id)}" data-aq-field="hd" placeholder="不限" value="${q.hd !== null ? q.hd : ''}"></td>
+        <td class="center"><input type="number" min="0" max="31" class="quota-input" data-aq-person="${escapeHtml(p.id)}" data-aq-field="special" placeholder="不限" value="${q.special !== null ? q.special : ''}"></td>
         <td class="center"><input type="number" min="0" max="31" class="quota-input" data-aq-person="${escapeHtml(p.id)}" data-aq-field="oncall" placeholder="不限" value="${q.oncall !== null ? q.oncall : ''}"></td>`;
       return tr;
     }));
@@ -4142,6 +4565,27 @@ dialog::backdrop{background:rgba(10,25,50,.45)}
   });
 
   // --- Clear Period ---
+  byId('btn-clear-dialysis').onclick = () => {
+    if (state.people.length === 0) return;
+    if (!confirm('確定要清空目前檢視區間的所有洗腎班（早／午／晚）嗎？（將保留腎科值班、玉里／關山／診所支援班與休假）')) return;
+    const periodDates = getPeriodDates();
+    const sMap = shiftMap();
+    state.people.forEach(p => {
+      periodDates.forEach(d => {
+        const key = p.id + '/' + dateKey(d);
+        const remaining = getCellShiftIds(key).filter(id => {
+          const s = sMap.get(id);
+          return s && !isDialysisShift(s);
+        });
+        if (remaining.length > 0) state.entries[key] = remaining;
+        else delete state.entries[key];
+      });
+    });
+    closeCellPopover();
+    saveState('已清空目前區間的洗腎班');
+    render();
+  };
+
   byId('btn-clear-period').onclick = () => {
     if (state.people.length === 0) return;
     if (!confirm('確定要清空目前檢視區間的所有排班嗎？')) return;
